@@ -4,6 +4,8 @@ import {
   Copy,
   Download,
   FileText,
+  Layers,
+  Lightbulb,
   Loader2,
   Play,
   RefreshCw,
@@ -13,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../api";
+import { TipsSection } from "./TipsSection";
 import {
   SOURCE_LABEL,
   TOOL_ACCENT,
@@ -57,6 +60,7 @@ export function ToolPage({
   const [remote, setRemote] = useState<RemoteVersion[]>([]);
   const [loadingRemote, setLoadingRemote] = useState(false);
   const [busyVersion, setBusyVersion] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<"versions" | "tips">("versions");
   const [search, setSearch] = useState("");
   const [ltsOnly, setLtsOnly] = useState(false);
   const [portDrafts, setPortDrafts] = useState<Record<string, string>>({});
@@ -90,6 +94,7 @@ export function ToolPage({
   };
 
   useEffect(() => {
+    setActiveTab("versions");
     setSearch("");
     setLtsOnly(false);
     void loadRemote(false);
@@ -262,7 +267,38 @@ export function ToolPage({
         </div>
       )}
 
-      {/* Installed Versions */}
+      <div className="tab-bar">
+        <button
+          className={`tab-btn ${activeTab === "versions" ? "active" : ""}`}
+          onClick={() => setActiveTab("versions")}
+        >
+          <Layers size={14} />
+          Versions & Releases
+          <span className="pill" style={{ padding: "1px 6px" }}>
+            {overview.installed.length}
+          </span>
+        </button>
+        <button
+          className={`tab-btn ${activeTab === "tips" ? "active" : ""}`}
+          onClick={() => setActiveTab("tips")}
+        >
+          <Lightbulb size={14} color={activeTab === "tips" ? "#fbbf24" : undefined} />
+          Tips & Tricks
+          <span className="pill" style={{ padding: "1px 6px" }}>
+            {overview.tips.length}
+          </span>
+        </button>
+      </div>
+
+      {activeTab === "tips" ? (
+        <TipsSection
+          toolName={overview.metadata.name}
+          tips={overview.tips}
+          onNotify={onNotify}
+        />
+      ) : (
+        <>
+          {/* Installed Versions */}
       <div className="card">
         <div className="section-header">
           <h2 className="section-title">
@@ -550,6 +586,8 @@ export function ToolPage({
           </div>
         )}
       </div>
+        </>
+      )}
 
       {logsModal && (
         <div className="modal-backdrop" onClick={() => setLogsModal(null)}>

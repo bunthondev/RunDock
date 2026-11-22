@@ -63,6 +63,8 @@ enum Commands {
     Reshim,
     /// Check environment, PATH, CLI, and shims health
     Doctor,
+    /// Show curated tips & tricks cheatsheet for a tool (e.g. `manage-apps tips python`)
+    Tips { tool: ToolId },
     /// Manage local PostgreSQL clusters (init, start, stop, status, logs, port)
     Pg {
         #[command(subcommand)]
@@ -382,6 +384,24 @@ async fn run_cli() -> Result<()> {
                 report.cli_path
             );
             println!("  Active shims  : {}", report.shim_count);
+        }
+
+        Commands::Tips { tool } => {
+            let tips = manager.tips(tool)?;
+            println!("{} — Tips & Tricks\n", tool.display_name());
+            for (idx, tip) in tips.iter().enumerate() {
+                println!("{}. [{}] {}", idx + 1, tip.category, tip.title);
+                println!("   {}", tip.summary);
+                if let Some(ref cmd) = tip.command {
+                    for line in cmd.lines() {
+                        println!("     $ {line}");
+                    }
+                }
+                if let Some(ref note) = tip.note {
+                    println!("   Note: {note}");
+                }
+                println!();
+            }
         }
 
         Commands::Pg { action } => match action {

@@ -59,6 +59,7 @@ pub struct ToolOverview {
     pub active_version: Option<String>,
     pub active_source: Option<String>,
     pub postgres_services: Vec<PostgresServiceStatus>,
+    pub tips: Vec<crate::tips::ToolTip>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -202,6 +203,21 @@ impl ToolManager {
             } else {
                 Vec::new()
             };
+            let pg_port = if tool == ToolId::Postgres {
+                postgres_services
+                    .iter()
+                    .find(|s| s.running)
+                    .or_else(|| {
+                        active_version
+                            .as_deref()
+                            .and_then(|av| postgres_services.iter().find(|s| s.version == av))
+                    })
+                    .or_else(|| postgres_services.first())
+                    .map(|s| s.port)
+            } else {
+                None
+            };
+            let tips = crate::tips::tips_for_tool(tool, active_version.as_deref(), pg_port);
             out.push(ToolOverview {
                 metadata: tool.metadata(),
                 installed,
@@ -209,9 +225,27 @@ impl ToolManager {
                 active_version,
                 active_source,
                 postgres_services,
+                tips,
             });
         }
         Ok(out)
+    }
+
+    pub fn tips(&self, tool: ToolId) -> Result<Vec<crate::tips::ToolTip>> {
+        let config = self.load_config()?;
+        let (_, active_version, _) = self.list_installed_with_active(&config, tool);
+        let pg_port = if tool == ToolId::Postgres {
+            active_version
+                .as_deref()
+                .map(|v| postgres::get_version_config(&config, v).port)
+        } else {
+            None
+        };
+        Ok(crate::tips::tips_for_tool(
+            tool,
+            active_version.as_deref(),
+            pg_port,
+        ))
     }
 
     pub async fn list_remote(

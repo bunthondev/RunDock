@@ -8,6 +8,7 @@ pub mod platform;
 pub mod postgres;
 pub mod providers;
 pub mod shims;
+pub mod tips;
 pub mod version;
 
 pub use config::{GlobalConfig, ProjectConfig, ProjectEntry};
@@ -21,3 +22,4 @@ pub use paths::AppPaths;
 pub use platform::{Arch, Os, Platform};
 pub use postgres::{PostgresServiceStatus, PostgresVersionConfig};
 pub use providers::{InstalledVersion, RemoteVersion, ToolId, ToolMetadata};
+pub use tips::ToolTip;

@@ -59,6 +59,15 @@ export interface PostgresServiceStatus {
   connection_url: string;
 }
 
+export interface ToolTip {
+  id: string;
+  title: string;
+  category: string;
+  summary: string;
+  command: string | null;
+  note: string | null;
+}
+
 export interface ToolOverview {
   metadata: ToolMetadata;
   installed: InstalledVersion[];
@@ -66,6 +75,7 @@ export interface ToolOverview {
   active_version: string | null;
   active_source: string | null;
   postgres_services: PostgresServiceStatus[];
+  tips: ToolTip[];
 }
 
 export interface InstallProgress {
