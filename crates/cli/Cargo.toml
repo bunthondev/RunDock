@@ -1,0 +1,15 @@
+[package]
+name = "manage-apps-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "manage-apps"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+manage-apps-core = { path = "../core" }
+tokio.workspace = true
