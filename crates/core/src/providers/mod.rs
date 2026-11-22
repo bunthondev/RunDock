@@ -1,8 +1,18 @@
+pub mod bun;
+pub mod caddy;
+pub mod composer;
+pub mod deno;
+pub mod go;
+pub mod java;
+pub mod mailpit;
+pub mod nginx;
 pub mod node;
 pub mod php;
 pub mod pnpm;
 pub mod postgres;
 pub mod python;
+pub mod uv;
+pub mod yarn;
 
 use crate::error::{Error, Result};
 use crate::platform::Platform;
@@ -16,68 +26,138 @@ use std::str::FromStr;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ToolId {
+    // Runtimes
     Node,
-    Pnpm,
     Python,
     Php,
+    Go,
+    Bun,
+    Deno,
+    Java,
+    // Package Managers
+    Pnpm,
+    Yarn,
+    Composer,
+    Uv,
+    // Local Services
     Postgres,
+    Caddy,
+    Mailpit,
+    Nginx,
 }
 
 impl ToolId {
     pub fn all() -> &'static [ToolId] {
         &[
             ToolId::Node,
-            ToolId::Pnpm,
             ToolId::Python,
             ToolId::Php,
+            ToolId::Go,
+            ToolId::Bun,
+            ToolId::Deno,
+            ToolId::Java,
+            ToolId::Pnpm,
+            ToolId::Yarn,
+            ToolId::Composer,
+            ToolId::Uv,
             ToolId::Postgres,
+            ToolId::Caddy,
+            ToolId::Mailpit,
+            ToolId::Nginx,
         ]
     }
 
     pub fn as_str(self) -> &'static str {
         match self {
             ToolId::Node => "node",
-            ToolId::Pnpm => "pnpm",
             ToolId::Python => "python",
             ToolId::Php => "php",
+            ToolId::Go => "go",
+            ToolId::Bun => "bun",
+            ToolId::Deno => "deno",
+            ToolId::Java => "java",
+            ToolId::Pnpm => "pnpm",
+            ToolId::Yarn => "yarn",
+            ToolId::Composer => "composer",
+            ToolId::Uv => "uv",
             ToolId::Postgres => "postgres",
+            ToolId::Caddy => "caddy",
+            ToolId::Mailpit => "mailpit",
+            ToolId::Nginx => "nginx",
         }
     }
 
     pub fn display_name(self) -> &'static str {
         match self {
             ToolId::Node => "Node.js",
-            ToolId::Pnpm => "pnpm",
             ToolId::Python => "Python",
             ToolId::Php => "PHP",
+            ToolId::Go => "Go",
+            ToolId::Bun => "Bun",
+            ToolId::Deno => "Deno",
+            ToolId::Java => "Java (JDK)",
+            ToolId::Pnpm => "pnpm",
+            ToolId::Yarn => "Yarn",
+            ToolId::Composer => "Composer",
+            ToolId::Uv => "uv",
             ToolId::Postgres => "PostgreSQL",
+            ToolId::Caddy => "Caddy",
+            ToolId::Mailpit => "Mailpit",
+            ToolId::Nginx => "Nginx",
         }
     }
 
     pub fn description(self) -> &'static str {
         match self {
             ToolId::Node => "JavaScript runtime with npm, npx, and corepack",
-            ToolId::Pnpm => "Fast, disk-space efficient Node.js package manager",
             ToolId::Python => "Standalone relocatable CPython builds (python-build-standalone)",
-            ToolId::Php => "Self-contained static PHP CLI binaries with common extensions",
-            ToolId::Postgres => "Standalone PostgreSQL binaries with multi-version cluster control",
+            ToolId::Php => "Self-contained static PHP CLI binaries & Homebrew PHP versions",
+            ToolId::Go => "Official Go toolchain & standard compiler (go, gofmt)",
+            ToolId::Bun => "All-in-one fast JavaScript/TypeScript runtime, bundler, and package manager",
+            ToolId::Deno => "Secure TypeScript & JavaScript runtime with built-in tooling",
+            ToolId::Java => "Eclipse Temurin OpenJDK & Homebrew OpenJDK runtimes",
+            ToolId::Pnpm => "Fast, disk-space efficient Node.js package manager",
+            ToolId::Yarn => "Modern JavaScript package manager (Yarn Berry / Corepack)",
+            ToolId::Composer => "Dependency manager for PHP (official PHAR releases)",
+            ToolId::Uv => "Ultra-fast Python package, venv, and project manager by Astral",
+            ToolId::Postgres => "Multi-version PostgreSQL binaries & isolated local database clusters",
+            ToolId::Caddy => "Modern local HTTP/HTTPS web server & reverse proxy service",
+            ToolId::Mailpit => "Local SMTP server & web inbox UI for testing application emails",
+            ToolId::Nginx => "High-performance local HTTP web server & reverse proxy (Homebrew)",
         }
     }
 
     pub fn category(self) -> &'static str {
         match self {
-            ToolId::Postgres => "database",
-            ToolId::Pnpm => "package-manager",
-            _ => "runtime",
+            ToolId::Node
+            | ToolId::Python
+            | ToolId::Php
+            | ToolId::Go
+            | ToolId::Bun
+            | ToolId::Deno
+            | ToolId::Java => "runtime",
+            ToolId::Pnpm | ToolId::Yarn | ToolId::Composer | ToolId::Uv => "package-manager",
+            ToolId::Postgres | ToolId::Caddy | ToolId::Mailpit | ToolId::Nginx => "service",
         }
+    }
+
+    pub fn is_service(self) -> bool {
+        self.category() == "service"
     }
 
     pub fn primary_binaries(self) -> &'static [&'static str] {
         match self {
             ToolId::Node => &["node", "npm", "npx", "corepack"],
-            ToolId::Pnpm => &["pnpm"],
             ToolId::Python => &["python", "python3", "pip", "pip3"],
             ToolId::Php => &["php"],
+            ToolId::Go => &["go", "gofmt"],
+            ToolId::Bun => &["bun", "bunx"],
+            ToolId::Deno => &["deno"],
+            ToolId::Java => &["java", "javac", "jar", "jshell"],
+            ToolId::Pnpm => &["pnpm"],
+            ToolId::Yarn => &["yarn"],
+            ToolId::Composer => &["composer"],
+            ToolId::Uv => &["uv", "uvx"],
             ToolId::Postgres => &[
                 "postgres",
                 "psql",
@@ -88,16 +168,28 @@ impl ToolId {
                 "createdb",
                 "dropdb",
             ],
+            ToolId::Caddy => &["caddy"],
+            ToolId::Mailpit => &["mailpit"],
+            ToolId::Nginx => &["nginx"],
         }
     }
 
     pub fn version_files(self) -> &'static [&'static str] {
         match self {
             ToolId::Node => &[".manage-apps.toml", ".tool-versions", ".node-version", ".nvmrc"],
-            ToolId::Pnpm => &[".manage-apps.toml", ".tool-versions", "package.json"],
             ToolId::Python => &[".manage-apps.toml", ".tool-versions", ".python-version"],
             ToolId::Php => &[".manage-apps.toml", ".tool-versions", ".php-version"],
-            ToolId::Postgres => &[".manage-apps.toml", ".tool-versions"],
+            ToolId::Go => &[".manage-apps.toml", ".tool-versions", ".go-version", "go.mod"],
+            ToolId::Bun => &[".manage-apps.toml", ".tool-versions", ".bun-version"],
+            ToolId::Deno => &[".manage-apps.toml", ".tool-versions", ".deno-version"],
+            ToolId::Java => &[".manage-apps.toml", ".tool-versions", ".java-version"],
+            ToolId::Pnpm => &[".manage-apps.toml", ".tool-versions", "package.json"],
+            ToolId::Yarn => &[".manage-apps.toml", ".tool-versions", "package.json"],
+            ToolId::Composer => &[".manage-apps.toml", ".tool-versions"],
+            ToolId::Uv => &[".manage-apps.toml", ".tool-versions"],
+            ToolId::Postgres | ToolId::Caddy | ToolId::Mailpit | ToolId::Nginx => {
+                &[".manage-apps.toml", ".tool-versions"]
+            }
         }
     }
 
@@ -117,7 +209,8 @@ impl ToolId {
                 .iter()
                 .map(|s| (*s).to_string())
                 .collect(),
-            is_service: self == ToolId::Postgres,
+            is_service: self.is_service(),
+            supports_remote_install: self != ToolId::Nginx,
         }
     }
 }
@@ -134,10 +227,20 @@ impl FromStr for ToolId {
     fn from_str(s: &str) -> Result<Self> {
         match s.trim().to_ascii_lowercase().as_str() {
             "node" | "nodejs" => Ok(ToolId::Node),
-            "pnpm" => Ok(ToolId::Pnpm),
             "python" | "python3" | "py" => Ok(ToolId::Python),
             "php" => Ok(ToolId::Php),
+            "go" | "golang" => Ok(ToolId::Go),
+            "bun" => Ok(ToolId::Bun),
+            "deno" => Ok(ToolId::Deno),
+            "java" | "jdk" | "openjdk" => Ok(ToolId::Java),
+            "pnpm" => Ok(ToolId::Pnpm),
+            "yarn" => Ok(ToolId::Yarn),
+            "composer" => Ok(ToolId::Composer),
+            "uv" => Ok(ToolId::Uv),
             "postgres" | "postgresql" | "pg" => Ok(ToolId::Postgres),
+            "caddy" => Ok(ToolId::Caddy),
+            "mailpit" => Ok(ToolId::Mailpit),
+            "nginx" => Ok(ToolId::Nginx),
             other => Err(Error::UnknownTool(other.to_string())),
         }
     }
@@ -152,13 +255,15 @@ pub struct ToolMetadata {
     pub binaries: Vec<String>,
     pub version_files: Vec<String>,
     pub is_service: bool,
+    pub supports_remote_install: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ArchiveKind {
     TarGz,
     SingleBinaryInTarGz { binary_name: &'static str },
+    BinariesInTarGz { binaries: &'static [&'static str] },
+    SingleBinaryInZip { binary_name: &'static str },
     RawBinary { binary_name: &'static str },
 }
 
@@ -200,7 +305,7 @@ pub trait ToolProvider: Send + Sync {
     /// Determines how the downloaded file should be extracted.
     fn archive_kind(&self, remote: &RemoteVersion) -> ArchiveKind;
 
-    /// Optional hook executed right after extraction into `install_dir` (e.g., creating `python` -> `python3` symlink).
+    /// Optional hook executed right after extraction into `install_dir`.
     fn post_install(&self, _install_dir: &Path) -> Result<()> {
         Ok(())
     }
@@ -209,9 +314,19 @@ pub trait ToolProvider: Send + Sync {
 pub fn provider_for(tool: ToolId) -> Box<dyn ToolProvider> {
     match tool {
         ToolId::Node => Box::new(node::NodeProvider),
-        ToolId::Pnpm => Box::new(pnpm::PnpmProvider),
         ToolId::Python => Box::new(python::PythonProvider),
         ToolId::Php => Box::new(php::PhpProvider),
+        ToolId::Go => Box::new(go::GoProvider),
+        ToolId::Bun => Box::new(bun::BunProvider),
+        ToolId::Deno => Box::new(deno::DenoProvider),
+        ToolId::Java => Box::new(java::JavaProvider),
+        ToolId::Pnpm => Box::new(pnpm::PnpmProvider),
+        ToolId::Yarn => Box::new(yarn::YarnProvider),
+        ToolId::Composer => Box::new(composer::ComposerProvider),
+        ToolId::Uv => Box::new(uv::UvProvider),
         ToolId::Postgres => Box::new(postgres::PostgresProvider),
+        ToolId::Caddy => Box::new(caddy::CaddyProvider),
+        ToolId::Mailpit => Box::new(mailpit::MailpitProvider),
+        ToolId::Nginx => Box::new(nginx::NginxProvider),
     }
 }

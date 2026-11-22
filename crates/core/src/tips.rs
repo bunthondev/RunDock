@@ -16,23 +16,42 @@ pub struct ToolTip {
 pub fn tips_for_tool(
     tool: ToolId,
     active_version: Option<&str>,
-    pg_port: Option<u16>,
+    service_port: Option<u16>,
 ) -> Vec<ToolTip> {
     let ver = active_version.unwrap_or(match tool {
         ToolId::Node => "22",
-        ToolId::Pnpm => "12",
         ToolId::Python => "3.12",
         ToolId::Php => "8.4",
+        ToolId::Go => "1.26",
+        ToolId::Bun => "1.3",
+        ToolId::Deno => "2",
+        ToolId::Java => "21",
+        ToolId::Pnpm => "12",
+        ToolId::Yarn => "4",
+        ToolId::Composer => "2",
+        ToolId::Uv => "0.11",
         ToolId::Postgres => "17",
+        ToolId::Caddy => "2",
+        ToolId::Mailpit => "1",
+        ToolId::Nginx => "1.27",
     });
-    let port = pg_port.unwrap_or(5432);
 
     match tool {
         ToolId::Python => python_tips(ver),
-        ToolId::Postgres => postgres_tips(ver, port),
+        ToolId::Postgres => postgres_tips(ver, service_port.unwrap_or(5432)),
         ToolId::Php => php_tips(ver),
         ToolId::Node => node_tips(ver),
         ToolId::Pnpm => pnpm_tips(ver),
+        ToolId::Go => go_tips(ver),
+        ToolId::Bun => bun_tips(ver),
+        ToolId::Deno => deno_tips(ver),
+        ToolId::Java => java_tips(ver),
+        ToolId::Yarn => yarn_tips(ver),
+        ToolId::Composer => composer_tips(ver),
+        ToolId::Uv => uv_tips(ver),
+        ToolId::Caddy => caddy_tips(ver, service_port.unwrap_or(8080)),
+        ToolId::Mailpit => mailpit_tips(service_port.unwrap_or(1025)),
+        ToolId::Nginx => nginx_tips(ver, service_port.unwrap_or(8081)),
     }
 }
 
@@ -302,6 +321,368 @@ fn pnpm_tips(ver: &str) -> Vec<ToolTip> {
             category: "Workflow".into(),
             summary: "Fail fast if `pnpm-lock.yaml` is out of sync with `package.json` instead of silently modifying the lockfile.".into(),
             command: Some("pnpm install --frozen-lockfile".into()),
+            note: None,
+        },
+    ]
+}
+
+fn go_tips(ver: &str) -> Vec<ToolTip> {
+    vec![
+        ToolTip {
+            id: "go-mod-init".into(),
+            title: "Initialize a module & tidy dependencies".into(),
+            category: "Workflow".into(),
+            summary: "Start a new Go module cleanly and prune unused requirements from `go.mod` / `go.sum`.".into(),
+            command: Some("go mod init github.com/you/myapp && go mod tidy".into()),
+            note: Some("ManageApps shims auto-detect the `go X.Y` directive inside `go.mod` as well as `.go-version`.".into()),
+        },
+        ToolTip {
+            id: "go-test-race".into(),
+            title: "Run tests with the race detector & coverage".into(),
+            category: "Debug".into(),
+            summary: "Catch concurrency bugs early during local development with Go's built-in race detector.".into(),
+            command: Some("go test -race -v -cover ./...".into()),
+            note: None,
+        },
+        ToolTip {
+            id: "go-cross".into(),
+            title: "Cross-compile a static Linux binary from macOS".into(),
+            category: "Build".into(),
+            summary: "Build a zero-dependency Linux container binary in seconds directly from Apple Silicon.".into(),
+            command: Some("CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags=\"-s -w\" -o app ./cmd/server".into()),
+            note: None,
+        },
+        ToolTip {
+            id: "go-pin".into(),
+            title: "Pin Go version per project".into(),
+            category: "ManageApps".into(),
+            summary: "Lock a repository to a specific Go toolchain version in `.manage-apps.toml`.".into(),
+            command: Some(format!("manage-apps use go {ver} --local")),
+            note: None,
+        },
+        ToolTip {
+            id: "go-env".into(),
+            title: "Inspect GOROOT, GOPATH, and module cache".into(),
+            category: "Environment".into(),
+            summary: "Check active Go environment settings or clean the module/build cache to reclaim disk space.".into(),
+            command: Some("go env GOROOT GOPATH GOMODCACHE\ngo clean -cache -testcache".into()),
+            note: None,
+        },
+    ]
+}
+
+fn bun_tips(ver: &str) -> Vec<ToolTip> {
+    vec![
+        ToolTip {
+            id: "bun-run-hot".into(),
+            title: "Hot-reload TypeScript servers natively".into(),
+            category: "Workflow".into(),
+            summary: "Bun executes `.ts`/`.tsx` out of the box, loads `.env` automatically, and reloads on file edits.".into(),
+            command: Some("bun --hot src/index.ts".into()),
+            note: Some("Use `--watch` for full process restarts instead of in-place hot reload.".into()),
+        },
+        ToolTip {
+            id: "bun-install".into(),
+            title: "Ultra-fast dependency installs & bunx".into(),
+            category: "Packages".into(),
+            summary: "Install `package.json` dependencies from Bun's global cache or run one-off CLIs with `bunx`.".into(),
+            command: Some("bun install --frozen-lockfile\nbunx create-next-app@latest".into()),
+            note: None,
+        },
+        ToolTip {
+            id: "bun-test".into(),
+            title: "Run Jest-compatible tests natively".into(),
+            category: "Debug".into(),
+            summary: "Use Bun's built-in test runner without installing Jest or Vitest.".into(),
+            command: Some("bun test --watch".into()),
+            note: None,
+        },
+        ToolTip {
+            id: "bun-pin".into(),
+            title: "Pin Bun version per project".into(),
+            category: "ManageApps".into(),
+            summary: "Pin Bun via `.manage-apps.toml` (ManageApps also detects `.bun-version` and Proto installs).".into(),
+            command: Some(format!("manage-apps use bun {ver} --local")),
+            note: None,
+        },
+    ]
+}
+
+fn deno_tips(ver: &str) -> Vec<ToolTip> {
+    vec![
+        ToolTip {
+            id: "deno-run".into(),
+            title: "Run TypeScript with explicit security permissions".into(),
+            category: "Workflow".into(),
+            summary: "Grant only the network, env, or read permissions your script actually needs.".into(),
+            command: Some("deno run --watch --allow-net --allow-env --allow-read src/main.ts".into()),
+            note: Some("Use `-A` (`--allow-all`) for trusted local scripts.".into()),
+        },
+        ToolTip {
+            id: "deno-tooling".into(),
+            title: "Built-in formatter, linter, type-checker & tests".into(),
+            category: "Debug".into(),
+            summary: "Deno ships zero-config `fmt`, `lint`, `check`, and `test` subcommands.".into(),
+            command: Some("deno fmt && deno lint && deno check src/main.ts && deno test".into()),
+            note: None,
+        },
+        ToolTip {
+            id: "deno-compile".into(),
+            title: "Compile a TypeScript app into a standalone binary".into(),
+            category: "Build".into(),
+            summary: "Bundle your Deno script and runtime into a single self-contained executable.".into(),
+            command: Some("deno compile --allow-net --output mytool src/main.ts".into()),
+            note: None,
+        },
+        ToolTip {
+            id: "deno-pin".into(),
+            title: "Pin Deno version per project".into(),
+            category: "ManageApps".into(),
+            summary: "Lock a project folder to a specific Deno version (also auto-detects `.deno-version`).".into(),
+            command: Some(format!("manage-apps use deno {ver} --local")),
+            note: None,
+        },
+    ]
+}
+
+fn java_tips(ver: &str) -> Vec<ToolTip> {
+    vec![
+        ToolTip {
+            id: "java-home".into(),
+            title: "Export JAVA_HOME from the active ManageApps JDK".into(),
+            category: "Environment".into(),
+            summary: "Tools like Maven, Gradle, and Android SDK look for `JAVA_HOME`. Derive it cleanly from the active `java` shim.".into(),
+            command: Some("export JAVA_HOME=\"$(dirname \"$(dirname \"$(manage-apps which java)\")\")\"\necho \"$JAVA_HOME\" && java -version".into()),
+            note: None,
+        },
+        ToolTip {
+            id: "java-single-file".into(),
+            title: "Run single-file Java scripts directly (JDK 11+)".into(),
+            category: "Workflow".into(),
+            summary: "Execute a `.java` file in one step without manually running `javac` first.".into(),
+            command: Some("java Hello.java".into()),
+            note: Some("Use `jshell` for an interactive Java REPL.".into()),
+        },
+        ToolTip {
+            id: "java-pin".into(),
+            title: "Pin Java LTS version per project (17 vs 21 vs 25)".into(),
+            category: "ManageApps".into(),
+            summary: "Keep Spring Boot / Android projects on JDK 17 while newer services run JDK 21 or 25.".into(),
+            command: Some(format!("manage-apps use java {ver} --local")),
+            note: Some("ManageApps also detects `.java-version` and `.tool-versions`.".into()),
+        },
+        ToolTip {
+            id: "java-heap".into(),
+            title: "Tune JVM heap & print active GC flags".into(),
+            category: "Debug".into(),
+            summary: "Set initial/max heap sizes or inspect default ergonomic settings.".into(),
+            command: Some("java -Xms512m -Xmx2g -XX:+PrintFlagsFinal -version | grep -i HeapSize".into()),
+            note: None,
+        },
+    ]
+}
+
+fn yarn_tips(ver: &str) -> Vec<ToolTip> {
+    vec![
+        ToolTip {
+            id: "yarn-pkg-manager".into(),
+            title: "Pin Yarn version in package.json".into(),
+            category: "ManageApps".into(),
+            summary: "Add `packageManager` so ManageApps shims and Corepack automatically pick the exact Yarn Berry version.".into(),
+            command: Some(format!("\"packageManager\": \"yarn@{ver}\"")),
+            note: None,
+        },
+        ToolTip {
+            id: "yarn-workspaces".into(),
+            title: "Run commands across Yarn workspaces".into(),
+            category: "Workflow".into(),
+            summary: "Target one workspace package or iterate across all packages cleanly.".into(),
+            command: Some("yarn workspace @myorg/web dev\nyarn workspaces foreach -A run build".into()),
+            note: None,
+        },
+        ToolTip {
+            id: "yarn-why".into(),
+            title: "Inspect why a package is installed & dedupe lockfile".into(),
+            category: "Packages".into(),
+            summary: "Audit transitive dependencies and collapse duplicate versions in `yarn.lock`.".into(),
+            command: Some("yarn why <package>\nyarn dedupe".into()),
+            note: None,
+        },
+        ToolTip {
+            id: "yarn-immutable".into(),
+            title: "Immutable installs for CI".into(),
+            category: "Workflow".into(),
+            summary: "Ensure `yarn.lock` is never modified unexpectedly during CI builds.".into(),
+            command: Some("yarn install --immutable".into()),
+            note: None,
+        },
+    ]
+}
+
+fn composer_tips(ver: &str) -> Vec<ToolTip> {
+    vec![
+        ToolTip {
+            id: "composer-php-shim".into(),
+            title: "Run Composer with your selected ManageApps PHP version".into(),
+            category: "Environment".into(),
+            summary: "Composer uses `#!/usr/bin/env php`, so having `~/.manage-apps/shims` on PATH automatically pairs Composer with your active PHP version.".into(),
+            command: Some("composer --version && php -v".into()),
+            note: Some("If a package complains about PHP platform mismatch, check `composer check-platform-reqs`.".into()),
+        },
+        ToolTip {
+            id: "composer-autoload".into(),
+            title: "Regenerate optimized PSR-4 autoloader".into(),
+            category: "Workflow".into(),
+            summary: "Rebuild class maps after moving classes or before deploying to production.".into(),
+            command: Some("composer dump-autoload -o".into()),
+            note: None,
+        },
+        ToolTip {
+            id: "composer-memory".into(),
+            title: "Bypass PHP memory limits during heavy updates".into(),
+            category: "Debug".into(),
+            summary: "Avoid `Allowed memory size exhausted` errors on large Symfony/Laravel dependency graphs.".into(),
+            command: Some("COMPOSER_MEMORY_LIMIT=-1 composer update".into()),
+            note: None,
+        },
+        ToolTip {
+            id: "composer-pin".into(),
+            title: "Pin Composer version per project".into(),
+            category: "ManageApps".into(),
+            summary: "Use Composer 2.2 LTS for older PHP 7.4 projects while keeping Composer 2.x latest globally.".into(),
+            command: Some(format!("manage-apps use composer {ver} --local")),
+            note: None,
+        },
+    ]
+}
+
+fn uv_tips(ver: &str) -> Vec<ToolTip> {
+    vec![
+        ToolTip {
+            id: "uv-init-venv".into(),
+            title: "Create a lightning-fast Python venv & sync dependencies".into(),
+            category: "Environment".into(),
+            summary: "`uv` replaces `venv` + `pip` + `pip-tools` at 10-100x speed with lockfile support (`uv.lock`).".into(),
+            command: Some("uv venv .venv && source .venv/bin/activate\nuv pip install -r requirements.txt".into()),
+            note: Some("For modern `pyproject.toml` projects, just run `uv init`, `uv add requests`, and `uv run python app.py`.".into()),
+        },
+        ToolTip {
+            id: "uv-uvx".into(),
+            title: "Run Python CLI tools ephemerally with uvx".into(),
+            category: "Workflow".into(),
+            summary: "Execute linters/formatters like `ruff`, `black`, or `httpie` in isolated temp environments without polluting your venv.".into(),
+            command: Some("uvx ruff check .\nuvx pytest".into()),
+            note: None,
+        },
+        ToolTip {
+            id: "uv-pin".into(),
+            title: "Pin uv version per project".into(),
+            category: "ManageApps".into(),
+            summary: "Ensure consistent lockfile resolution across teammates.".into(),
+            command: Some(format!("manage-apps use uv {ver} --local")),
+            note: None,
+        },
+        ToolTip {
+            id: "uv-cache".into(),
+            title: "Prune unused uv wheel cache".into(),
+            category: "Maintenance".into(),
+            summary: "Keep your disk tidy by clearing old cached wheels.".into(),
+            command: Some("uv cache prune".into()),
+            note: None,
+        },
+    ]
+}
+
+fn caddy_tips(ver: &str, port: u16) -> Vec<ToolTip> {
+    vec![
+        ToolTip {
+            id: "caddy-file-server".into(),
+            title: "Serve any local folder instantly with browse UI".into(),
+            category: "Workflow".into(),
+            summary: "Spin up an instant file server with directory listing on a chosen port.".into(),
+            command: Some(format!("caddy file-server --listen 127.0.0.1:{port} --browse")),
+            note: Some("Or start the managed Caddy service above to serve `~/.manage-apps/data/caddy/<ver>/www`.".into()),
+        },
+        ToolTip {
+            id: "caddy-proxy".into(),
+            title: "One-line local HTTPS reverse proxy".into(),
+            category: "Workflow".into(),
+            summary: "Proxy a local Node, PHP, or Go backend behind a clean port or local domain with automatic local TLS.".into(),
+            command: Some(format!("caddy reverse-proxy --from :{} --to 127.0.0.1:3000", port)),
+            note: Some("Use `--from https://myapp.localhost` for automatic locally-trusted HTTPS!".into()),
+        },
+        ToolTip {
+            id: "caddy-fmt".into(),
+            title: "Format & validate a Caddyfile before reloading".into(),
+            category: "Debug".into(),
+            summary: "Check syntax and keep your `Caddyfile` cleanly formatted.".into(),
+            command: Some("caddy fmt --overwrite Caddyfile && caddy validate --config Caddyfile".into()),
+            note: Some(format!("Managed service CLI: `manage-apps service start caddy {ver}`")),
+        },
+    ]
+}
+
+fn mailpit_tips(smtp_port: u16) -> Vec<ToolTip> {
+    vec![
+        ToolTip {
+            id: "mailpit-env".into(),
+            title: "Configure Laravel / Node / Python SMTP settings".into(),
+            category: "Environment".into(),
+            summary: "Point your local app's `.env` at Mailpit so every outgoing email is captured in the local web inbox instead of sent to real users.".into(),
+            command: Some(format!(
+                "MAIL_MAILER=smtp\nMAIL_HOST=127.0.0.1\nMAIL_PORT={smtp_port}\nMAIL_USERNAME=null\nMAIL_PASSWORD=null\nMAIL_ENCRYPTION=null"
+            )),
+            note: Some("Open the Web Inbox UI at http://127.0.0.1:8025 (or your configured UI port) after starting Mailpit.".into()),
+        },
+        ToolTip {
+            id: "mailpit-test".into(),
+            title: "Send a quick test email from the terminal".into(),
+            category: "Debug".into(),
+            summary: "Verify Mailpit is accepting SMTP messages right away with `curl`.".into(),
+            command: Some(format!(
+                "printf 'Subject: Test\\r\\n\\r\\nHello from ManageApps!' | curl --url smtp://127.0.0.1:{smtp_port} --mail-from dev@local.test --mail-rcpt you@local.test --upload-file -"
+            )),
+            note: None,
+        },
+        ToolTip {
+            id: "mailpit-api".into(),
+            title: "Query captured emails via REST API (great for E2E tests)".into(),
+            category: "Workflow".into(),
+            summary: "Read latest emails or assert verification links programmatically in Playwright/Cypress tests.".into(),
+            command: Some("curl -s http://127.0.0.1:8025/api/v1/messages | head -c 400".into()),
+            note: None,
+        },
+    ]
+}
+
+fn nginx_tips(ver: &str, port: u16) -> Vec<ToolTip> {
+    vec![
+        ToolTip {
+            id: "nginx-isolated".into(),
+            title: "Isolated ManageApps Nginx config (no sudo needed)".into(),
+            category: "ManageApps".into(),
+            summary: "ManageApps generates a clean, non-root `nginx.conf` inside `~/.manage-apps/data/nginx/<version>/` so it never conflicts with Homebrew's `/opt/homebrew/etc/nginx`.".into(),
+            command: Some(format!(
+                "manage-apps service start nginx {ver}\ncurl -i http://127.0.0.1:{port}"
+            )),
+            note: Some("Edit `~/.manage-apps/data/nginx/<ver>/www/index.html` or customize its port above.".into()),
+        },
+        ToolTip {
+            id: "nginx-test".into(),
+            title: "Test an nginx.conf before reloading".into(),
+            category: "Debug".into(),
+            summary: "Always validate syntax and upstream blocks with `-t` before restarting.".into(),
+            command: Some(format!(
+                "nginx -t -c ~/.manage-apps/data/nginx/{ver}/nginx.conf"
+            )),
+            note: None,
+        },
+        ToolTip {
+            id: "nginx-proxy-snippet".into(),
+            title: "Reverse proxy location snippet for Node / Python / Go apps".into(),
+            category: "Workflow".into(),
+            summary: "Forward HTTP and WebSocket headers cleanly to a local backend.".into(),
+            command: Some("location / {\n    proxy_pass http://127.0.0.1:3000;\n    proxy_set_header Host $host;\n    proxy_set_header X-Real-IP $remote_addr;\n    proxy_set_header Upgrade $http_upgrade;\n    proxy_set_header Connection \"upgrade\";\n}".into()),
             note: None,
         },
     ]

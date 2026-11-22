@@ -1,5 +1,14 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, Copy, RefreshCw, Terminal, Wrench, XCircle } from "lucide-react";
+import {
+  CheckCircle2,
+  Copy,
+  Download,
+  RefreshCw,
+  Terminal,
+  Upload,
+  Wrench,
+  XCircle,
+} from "lucide-react";
 import { api } from "../api";
 import type { DoctorReport } from "../types";
 
@@ -12,6 +21,7 @@ interface SettingsPageProps {
 export function SettingsPage({ doctor, onChanged, onNotify }: SettingsPageProps) {
   const [busy, setBusy] = useState(false);
   const [keepInTray, setKeepInTray] = useState(true);
+  const [snapshotJson, setSnapshotJson] = useState("");
 
   useEffect(() => {
     void api
@@ -73,6 +83,41 @@ export function SettingsPage({ doctor, onChanged, onNotify }: SettingsPageProps)
       await onChanged();
     } catch (err) {
       onNotify(`Failed to update ~/.zshrc: ${String(err)}`, "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleExportSetup = async () => {
+    setBusy(true);
+    try {
+      const json = await api.exportSetupJson();
+      setSnapshotJson(json);
+      await navigator.clipboard.writeText(json).catch(() => {});
+      onNotify("Exported setup snapshot & copied to clipboard", "success");
+    } catch (err) {
+      onNotify(`Export failed: ${String(err)}`, "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleImportSetup = async () => {
+    const trimmed = snapshotJson.trim();
+    if (!trimmed) {
+      onNotify("Paste an exported ManageApps JSON snapshot first", "error");
+      return;
+    }
+    setBusy(true);
+    try {
+      const snap = await api.importSetupJson(trimmed);
+      onNotify(
+        `Imported ${Object.keys(snap.defaults).length} default(s) & ${snap.projects.length} project(s)`,
+        "success"
+      );
+      await onChanged();
+    } catch (err) {
+      onNotify(`Import failed: ${String(err)}`, "error");
     } finally {
       setBusy(false);
     }
@@ -226,23 +271,54 @@ export function SettingsPage({ doctor, onChanged, onNotify }: SettingsPageProps)
 
       <div className="card">
         <div className="section-header">
+          <h2 className="section-title">Export & Import Setup</h2>
+          <div className="version-actions">
+            <button className="btn btn-sm" disabled={busy} onClick={handleExportSetup}>
+              <Download size={13} />
+              Export JSON
+            </button>
+            <button
+              className="btn btn-primary btn-sm"
+              disabled={busy || !snapshotJson.trim()}
+              onClick={handleImportSetup}
+            >
+              <Upload size={13} />
+              Import JSON
+            </button>
+          </div>
+        </div>
+        <p style={{ fontSize: 12.5, color: "var(--text-secondary)", marginBottom: 10 }}>
+          Sync your global runtime defaults, service ports, and registered projects across Macs
+          (also available via <span className="mono">manage-apps export</span> /{" "}
+          <span className="mono">manage-apps import</span>).
+        </p>
+        <textarea
+          className="textarea"
+          placeholder='Click "Export JSON" to generate a snapshot, or paste an exported snapshot here to import...'
+          value={snapshotJson}
+          onChange={(e) => setSnapshotJson(e.target.value)}
+        />
+      </div>
+
+      <div className="card">
+        <div className="section-header">
           <h2 className="section-title">CLI Quick Reference</h2>
         </div>
-        <pre className="code-block">{`# Install latest or major/minor versions
+        <pre className="code-block">{`# Install runtimes, package managers & services
 manage-apps install node 22
-manage-apps install pnpm latest
-manage-apps install python 3.12
-manage-apps install php 8.4
-manage-apps install postgres 17
+manage-apps install go latest
+manage-apps install bun latest
+manage-apps install caddy latest
+manage-apps install mailpit latest
 
 # Switch global or project-local versions
-manage-apps use node 22
 manage-apps use php 8.4 --local
+manage-apps tips python
 
-# Run isolated local PostgreSQL clusters
-manage-apps pg init 17 --port 5432
+# Manage local services & inspect listening ports
 manage-apps pg start 17
-manage-apps pg status 17`}</pre>
+manage-apps service start mailpit latest
+manage-apps ports`}</pre>
       </div>
     </>
   );

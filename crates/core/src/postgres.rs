@@ -31,17 +31,66 @@ pub struct PostgresServiceStatus {
     pub port: u16,
     pub superuser: String,
     pub data_dir: String,
+    pub data_source: String,
     pub log_file: String,
     pub connection_url: String,
+}
+
+fn postgres_app_var_dir(version: &str) -> Option<PathBuf> {
+    let dir = dirs::home_dir()?
+        .join("Library/Application Support/Postgres")
+        .join(format!("var-{version}"));
+    dir.join("PG_VERSION").is_file().then_some(dir)
+}
+
+fn resolve_data_dir(paths: &AppPaths, version: &str) -> (PathBuf, String) {
+    let is_pg_app = crate::discovery::find_installed(paths, ToolId::Postgres, version)
+        .is_some_and(|d| d.source == crate::discovery::InstallSource::PostgresApp);
+
+    if is_pg_app
+        && let Some(pg_app_dir) = postgres_app_var_dir(version)
+    {
+        return (pg_app_dir, "Postgres.app".to_string());
+    }
+    (paths.postgres_data_dir(version), "ManageApps".to_string())
+}
+
+fn read_port_from_postmaster_opts(data_dir: &PathBuf) -> Option<u16> {
+    let opts = fs::read_to_string(data_dir.join("postmaster.opts")).ok()?;
+    let tokens: Vec<&str> = opts
+        .split_whitespace()
+        .map(|t| t.trim_matches('"').trim_matches('\''))
+        .collect();
+    for pair in tokens.windows(2) {
+        if pair[0] == "-p"
+            && let Ok(port) = pair[1].parse::<u16>()
+        {
+            return Some(port);
+        }
+    }
+    None
 }
 
 pub fn get_version_config(config: &GlobalConfig, version: &str) -> PostgresVersionConfig {
     if let Some(cfg) = config.postgres.get(version) {
         return cfg.clone();
     }
-    // Derive a deterministic, collision-resistant default port per major version:
-    // PG 17 -> 5432 (or 5417? Standard 5432 for first configured, user can customize anytime).
+    if let Some(pg_app_dir) = postgres_app_var_dir(version)
+        && let Some(port) = read_port_from_postmaster_opts(&pg_app_dir)
+    {
+        return PostgresVersionConfig {
+            port,
+            superuser: whoami_or_postgres(),
+        };
+    }
     PostgresVersionConfig::default()
+}
+
+fn whoami_or_postgres() -> String {
+    std::env::var("USER")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| "postgres".to_string())
 }
 
 pub fn set_port(
@@ -50,10 +99,11 @@ pub fn set_port(
     version: &str,
     port: u16,
 ) -> Result<PostgresVersionConfig> {
+    let default_cfg = get_version_config(config, version);
     let entry = config
         .postgres
         .entry(version.to_string())
-        .or_default();
+        .or_insert(default_cfg);
     entry.port = port;
     let cloned = entry.clone();
     config.save(paths)?;
@@ -66,7 +116,7 @@ pub fn status(
     version: &str,
 ) -> Result<PostgresServiceStatus> {
     let pg_cfg = get_version_config(config, version);
-    let data_dir = paths.postgres_data_dir(version);
+    let (data_dir, data_source) = resolve_data_dir(paths, version);
     let log_file = paths.postgres_log_file(version);
     let initialized = data_dir.join("PG_VERSION").is_file();
 
@@ -84,6 +134,7 @@ pub fn status(
         port: pg_cfg.port,
         superuser: pg_cfg.superuser.clone(),
         data_dir: data_dir.to_string_lossy().to_string(),
+        data_source,
         log_file: log_file.to_string_lossy().to_string(),
         connection_url: format!(
             "postgresql://{}@127.0.0.1:{}/postgres",
@@ -111,12 +162,17 @@ pub fn init_cluster(
     if let Some(p) = port {
         set_port(paths, config, version, p)?;
     } else if !config.postgres.contains_key(version) {
-        let chosen = pick_next_port(config);
-        set_port(paths, config, version, chosen)?;
+        let chosen = get_version_config(config, version).port;
+        let final_port = if config.postgres.values().any(|c| c.port == chosen) {
+            pick_next_port(config)
+        } else {
+            chosen
+        };
+        set_port(paths, config, version, final_port)?;
     }
 
     let pg_cfg = get_version_config(config, version);
-    let data_dir = paths.postgres_data_dir(version);
+    let (data_dir, _) = resolve_data_dir(paths, version);
     if data_dir.join("PG_VERSION").is_file() {
         return status(paths, config, version);
     }
@@ -151,7 +207,7 @@ pub fn start_cluster(
 ) -> Result<PostgresServiceStatus> {
     paths.ensure_layout()?;
     let bin_dir = ensure_pg_bin_dir(paths, version)?;
-    let data_dir = paths.postgres_data_dir(version);
+    let (data_dir, _) = resolve_data_dir(paths, version);
     if !data_dir.join("PG_VERSION").is_file() {
         init_cluster(paths, config, version, None)?;
     }
@@ -193,7 +249,7 @@ pub fn stop_cluster(
     version: &str,
 ) -> Result<PostgresServiceStatus> {
     let bin_dir = ensure_pg_bin_dir(paths, version)?;
-    let data_dir = paths.postgres_data_dir(version);
+    let (data_dir, _) = resolve_data_dir(paths, version);
     if !data_dir.join("PG_VERSION").is_file() {
         return status(paths, config, version);
     }

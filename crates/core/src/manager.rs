@@ -1,6 +1,6 @@
 use crate::config::{
-    GlobalConfig, ProjectConfig, ProjectEntry, ResolvedSource, inspect_directory_pins,
-    resolve_project_version,
+    GlobalConfig, ProjectConfig, ProjectEntry, ResolvedSource, SetupSnapshot,
+    inspect_directory_pins, resolve_project_version,
 };
 use crate::download::{
     DownloadProgress, build_http_client, commit_staging, download_file, unpack_to_staging,
@@ -8,10 +8,12 @@ use crate::download::{
 use crate::error::{Error, Result};
 use crate::paths::AppPaths;
 use crate::platform::Platform;
+use crate::ports::{self, ListeningPort};
 use crate::postgres::{self, PostgresServiceStatus};
 use crate::providers::{
     InstalledVersion, RemoteVersion, ToolId, ToolMetadata, provider_for,
 };
+use crate::services::{self, LocalServiceStatus};
 use crate::shims::{self, ShellSnippet};
 use crate::version;
 use chrono::{DateTime, Duration, Utc};
@@ -59,6 +61,7 @@ pub struct ToolOverview {
     pub active_version: Option<String>,
     pub active_source: Option<String>,
     pub postgres_services: Vec<PostgresServiceStatus>,
+    pub local_services: Vec<LocalServiceStatus>,
     pub tips: Vec<crate::tips::ToolTip>,
 }
 
@@ -69,6 +72,15 @@ pub struct ProjectSummary {
     pub exists: bool,
     pub pins: BTreeMap<ToolId, ResolvedSource>,
     pub resolved: BTreeMap<ToolId, ActiveToolStatus>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UninstallPlan {
+    pub tool: ToolId,
+    pub version: String,
+    pub source: crate::discovery::InstallSource,
+    pub action_description: String,
+    pub warning: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -203,7 +215,16 @@ impl ToolManager {
             } else {
                 Vec::new()
             };
-            let pg_port = if tool == ToolId::Postgres {
+            let local_services = if matches!(tool, ToolId::Caddy | ToolId::Mailpit | ToolId::Nginx)
+            {
+                installed
+                    .iter()
+                    .filter_map(|v| services::status(&self.paths, &config, tool, &v.version).ok())
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            let service_port = if tool == ToolId::Postgres {
                 postgres_services
                     .iter()
                     .find(|s| s.running)
@@ -214,10 +235,16 @@ impl ToolManager {
                     })
                     .or_else(|| postgres_services.first())
                     .map(|s| s.port)
+            } else if !local_services.is_empty() {
+                local_services
+                    .iter()
+                    .find(|s| s.running)
+                    .or_else(|| local_services.first())
+                    .map(|s| s.port)
             } else {
                 None
             };
-            let tips = crate::tips::tips_for_tool(tool, active_version.as_deref(), pg_port);
+            let tips = crate::tips::tips_for_tool(tool, active_version.as_deref(), service_port);
             out.push(ToolOverview {
                 metadata: tool.metadata(),
                 installed,
@@ -225,6 +252,7 @@ impl ToolManager {
                 active_version,
                 active_source,
                 postgres_services,
+                local_services,
                 tips,
             });
         }
@@ -234,17 +262,19 @@ impl ToolManager {
     pub fn tips(&self, tool: ToolId) -> Result<Vec<crate::tips::ToolTip>> {
         let config = self.load_config()?;
         let (_, active_version, _) = self.list_installed_with_active(&config, tool);
-        let pg_port = if tool == ToolId::Postgres {
-            active_version
+        let service_port = match tool {
+            ToolId::Postgres => active_version
                 .as_deref()
-                .map(|v| postgres::get_version_config(&config, v).port)
-        } else {
-            None
+                .map(|v| postgres::get_version_config(&config, v).port),
+            ToolId::Caddy | ToolId::Mailpit | ToolId::Nginx => active_version
+                .as_deref()
+                .map(|v| services::get_service_config(&config, tool, v).port),
+            _ => None,
         };
         Ok(crate::tips::tips_for_tool(
             tool,
             active_version.as_deref(),
-            pg_port,
+            service_port,
         ))
     }
 
@@ -392,6 +422,106 @@ impl ToolManager {
         self.installed_record(tool, &remote.version)
     }
 
+    pub fn uninstall_plan(&self, tool: ToolId, version_query: &str) -> Result<UninstallPlan> {
+        let found = crate::discovery::find_installed(&self.paths, tool, version_query)
+            .ok_or_else(|| Error::VersionNotInstalled {
+                tool: tool.to_string(),
+                version: version_query.to_string(),
+            })?;
+
+        let (action_description, warning) = match found.source {
+            crate::discovery::InstallSource::Managed => {
+                let warn = if tool == ToolId::Postgres {
+                    Some(
+                        "The PostgreSQL server will be stopped. Your data directory under ~/.manage-apps/data/postgres is kept unless deleted separately."
+                            .to_string(),
+                    )
+                } else {
+                    None
+                };
+                (
+                    format!("Delete ManageApps installation at {}", found.root_path.display()),
+                    warn,
+                )
+            }
+            crate::discovery::InstallSource::Homebrew => {
+                let formula = found.formula.as_deref().unwrap_or(tool.as_str());
+                if is_old_unlinked_homebrew_keg(&found.root_path, formula) {
+                    (
+                        format!(
+                            "Remove older unlinked Homebrew keg at {}",
+                            found.root_path.display()
+                        ),
+                        None,
+                    )
+                } else {
+                    (
+                        format!("Run `brew uninstall {formula}`"),
+                        Some(format!(
+                            "Homebrew will uninstall formula '{formula}'. If other Homebrew packages depend on it, Homebrew may refuse unless unlinked."
+                        )),
+                    )
+                }
+            }
+            crate::discovery::InstallSource::Nvm => (
+                format!("Delete NVM Node directory at {}", found.root_path.display()),
+                None,
+            ),
+            crate::discovery::InstallSource::Proto => (
+                format!(
+                    "Uninstall Proto tool {} {} ({})",
+                    tool.as_str(),
+                    found.version,
+                    found.root_path.display()
+                ),
+                None,
+            ),
+            crate::discovery::InstallSource::Corepack => (
+                format!(
+                    "Remove Corepack cached {} {} at {}",
+                    tool.display_name(),
+                    found.version,
+                    found.root_path.display()
+                ),
+                None,
+            ),
+            crate::discovery::InstallSource::PostgresApp => {
+                let pg_status = self
+                    .load_config()
+                    .ok()
+                    .and_then(|cfg| postgres::status(&self.paths, &cfg, &found.version).ok());
+                let data_dir = pg_status
+                    .map(|s| s.data_dir)
+                    .unwrap_or_else(|| format!("~/Library/Application Support/Postgres/var-{}", found.version));
+                (
+                    format!(
+                        "Stop PostgreSQL {} and remove cluster data at {}",
+                        found.version, data_dir
+                    ),
+                    Some(
+                        "All databases and tables stored in this PostgreSQL cluster data directory will be permanently deleted. Postgres.app itself remains installed."
+                            .to_string(),
+                    ),
+                )
+            }
+            crate::discovery::InstallSource::System => (
+                format!("Delete executable file at {}", found.root_path.display()),
+                Some(
+                    "Removes this standalone binary from your system. Ensure it is not needed by other system scripts."
+                        .to_string(),
+                ),
+            ),
+        };
+
+        Ok(UninstallPlan {
+            tool,
+            version: found.version,
+            source: found.source,
+            action_description,
+            warning,
+        })
+    }
+
     pub fn uninstall(&self, tool: ToolId, version_query: &str) -> Result<String> {
         let found = crate::discovery::find_installed(&self.paths, tool, version_query)
             .ok_or_else(|| Error::VersionNotInstalled {
@@ -399,42 +529,127 @@ impl ToolManager {
                 version: version_query.to_string(),
             })?;
 
-        if !found.source.is_managed() {
-            let hint = match (&found.source, &found.formula) {
-                (crate::discovery::InstallSource::Homebrew, Some(f)) => {
-                    format!("Run `brew uninstall {f}` to remove it.")
-                }
-                (crate::discovery::InstallSource::Nvm, _) => {
-                    format!("Run `nvm uninstall {}` to remove it.", found.version)
-                }
-                (crate::discovery::InstallSource::Corepack, _) => {
-                    "Manage or clear cached versions via Corepack (`corepack`).".to_string()
-                }
-                (crate::discovery::InstallSource::PostgresApp, _) => {
-                    "Manage or remove it via Postgres.app.".to_string()
-                }
-                _ => "Remove it using its original package manager.".to_string(),
-            };
-            return Err(Error::Other(format!(
-                "{} {} is managed by {}. {hint}",
-                tool.display_name(),
-                found.version,
-                found.source.label()
-            )));
-        }
-
-        let resolved = found.version;
+        let resolved = found.version.clone();
         let mut config = self.load_config()?;
 
-        // Stop PostgreSQL instance gracefully if running before removing binaries
+        // Stop local service gracefully if running before removing binaries/data
         if tool == ToolId::Postgres {
             let _ = postgres::stop_cluster(&self.paths, &config, &resolved);
+        } else if matches!(tool, ToolId::Caddy | ToolId::Mailpit | ToolId::Nginx) {
+            let _ = services::stop(&self.paths, &config, tool, &resolved);
         }
 
-        let dir = self.paths.version_dir(tool, &resolved);
-        if dir.exists() {
-            fs::remove_dir_all(&dir)?;
+        match found.source {
+            crate::discovery::InstallSource::Managed => {
+                let dir = self.paths.version_dir(tool, &resolved);
+                if dir.exists() {
+                    fs::remove_dir_all(&dir)?;
+                }
+            }
+            crate::discovery::InstallSource::Homebrew => {
+                let formula = found.formula.as_deref().unwrap_or(tool.as_str());
+                if is_old_unlinked_homebrew_keg(&found.root_path, formula) {
+                    fs::remove_dir_all(&found.root_path)?;
+                } else {
+                    let brew = find_brew_binary().ok_or_else(|| {
+                        Error::Other(
+                            "Homebrew (`brew`) executable not found in /opt/homebrew/bin, /usr/local/bin, or PATH"
+                                .to_string(),
+                        )
+                    })?;
+                    let output = std::process::Command::new(&brew)
+                        .args(["uninstall", formula])
+                        .output()?;
+                    if !output.status.success() {
+                        let stderr = String::from_utf8_lossy(&output.stderr);
+                        let stdout = String::from_utf8_lossy(&output.stdout);
+                        return Err(Error::CommandFailed {
+                            cmd: format!("brew uninstall {formula}"),
+                            message: format!("{stderr}\n{stdout}").trim().to_string(),
+                        });
+                    }
+                }
+            }
+            crate::discovery::InstallSource::Nvm => {
+                // Safety check: ensure path is under NVM's versions/node directory
+                let path_str = found.root_path.to_string_lossy();
+                if !path_str.contains("versions/node") {
+                    return Err(Error::Other(format!(
+                        "refusing to delete unexpected NVM path: {path_str}"
+                    )));
+                }
+                if found.root_path.exists() {
+                    fs::remove_dir_all(&found.root_path)?;
+                }
+            }
+            crate::discovery::InstallSource::Proto => {
+                if let Some(proto_bin) = find_proto_binary() {
+                    let output = std::process::Command::new(&proto_bin)
+                        .args(["uninstall", tool.as_str(), &resolved, "--yes"])
+                        .output()?;
+                    if !output.status.success() && found.root_path.exists() {
+                        // Fallback to removing the tool version directory directly
+                        fs::remove_dir_all(&found.root_path)?;
+                    }
+                } else if found.root_path.exists() {
+                    fs::remove_dir_all(&found.root_path)?;
+                }
+            }
+            crate::discovery::InstallSource::Corepack => {
+                let path_str = found.root_path.to_string_lossy();
+                if !path_str.contains("corepack") {
+                    return Err(Error::Other(format!(
+                        "refusing to delete unexpected Corepack path: {path_str}"
+                    )));
+                }
+                if found.root_path.exists() {
+                    fs::remove_dir_all(&found.root_path)?;
+                }
+                // Clear `lastKnownGood.json` entry if it pointed to the removed version
+                if let Some(corepack_root) = found
+                    .root_path
+                    .parent()
+                    .and_then(|p| p.parent())
+                    .and_then(|p| p.parent())
+                {
+                    clear_corepack_lkg_if_matches(corepack_root, tool.as_str(), &resolved);
+                }
+            }
+            crate::discovery::InstallSource::PostgresApp => {
+                // Remove Postgres.app cluster data dir (`var-<ver>`) and ManageApps data dir if present
+                if let Some(home) = dirs::home_dir() {
+                    let var_dir = home
+                        .join("Library/Application Support/Postgres")
+                        .join(format!("var-{resolved}"));
+                    if var_dir.exists() {
+                        fs::remove_dir_all(&var_dir)?;
+                    }
+                }
+                let managed_data = self.paths.postgres_data_dir(&resolved);
+                if managed_data.exists() {
+                    fs::remove_dir_all(&managed_data)?;
+                }
+                config.postgres.remove(&resolved);
+                config.save(&self.paths)?;
+            }
+            crate::discovery::InstallSource::System => {
+                if found.root_path.is_file() || found.root_path.is_symlink() {
+                    fs::remove_file(&found.root_path).map_err(|source| Error::IoPath {
+                        path: found.root_path.clone(),
+                        source,
+                    })?;
+                } else {
+                    return Err(Error::Other(format!(
+                        "cannot uninstall non-file system path: {}",
+                        found.root_path.display()
+                    )));
+                }
+            }
         }
+
+        // Clean up service config entry if present
+        let svc_key = format!("{}:{resolved}", tool.as_str());
+        let mut config_dirty = config.services.remove(&svc_key).is_some();
 
         // If this was the global default, switch to next highest installed version or clear
         if config.default_version(tool) == Some(resolved.as_str()) {
@@ -444,6 +659,9 @@ impl ToolManager {
             } else {
                 config.clear_default(tool);
             }
+            config_dirty = true;
+        }
+        if config_dirty {
             config.save(&self.paths)?;
         }
 
@@ -524,6 +742,12 @@ impl ToolManager {
                     if s.is_file() {
                         return Some(s.to_string_lossy().to_string());
                     }
+                }
+            }
+            if tool == ToolId::Yarn {
+                let s = d.bin_dir.join("yarn.js");
+                if s.is_file() {
+                    return Some(s.to_string_lossy().to_string());
                 }
             }
             None
@@ -697,6 +921,93 @@ impl ToolManager {
         postgres::read_logs(&self.paths, &resolved, lines)
     }
 
+    // --- Generic local service helpers (Caddy, Mailpit, Nginx) ---
+
+    pub fn service_status(&self, tool: ToolId, version: &str) -> Result<LocalServiceStatus> {
+        let resolved = self.resolve_installed_version(tool, version)?;
+        let config = self.load_config()?;
+        services::status(&self.paths, &config, tool, &resolved)
+    }
+
+    pub fn service_start(&self, tool: ToolId, version: &str) -> Result<LocalServiceStatus> {
+        let resolved = self.resolve_installed_version(tool, version)?;
+        let config = self.load_config()?;
+        services::start(&self.paths, &config, tool, &resolved)
+    }
+
+    pub fn service_stop(&self, tool: ToolId, version: &str) -> Result<LocalServiceStatus> {
+        let resolved = self.resolve_installed_version(tool, version)?;
+        let config = self.load_config()?;
+        services::stop(&self.paths, &config, tool, &resolved)
+    }
+
+    pub fn service_set_ports(
+        &self,
+        tool: ToolId,
+        version: &str,
+        port: u16,
+        secondary_port: Option<u16>,
+    ) -> Result<LocalServiceStatus> {
+        let resolved = self.resolve_installed_version(tool, version)?;
+        let mut config = self.load_config()?;
+        services::set_service_ports(&self.paths, &mut config, tool, &resolved, port, secondary_port)?;
+        services::status(&self.paths, &config, tool, &resolved)
+    }
+
+    pub fn service_logs(&self, tool: ToolId, version: &str, lines: usize) -> Result<String> {
+        let resolved = self.resolve_installed_version(tool, version)?;
+        services::read_logs(&self.paths, tool, &resolved, lines)
+    }
+
+    // --- Port & Process Monitor ---
+
+    pub fn list_listening_ports(&self) -> Result<Vec<ListeningPort>> {
+        ports::list_listening_ports()
+    }
+
+    pub fn kill_port_process(&self, pid: u32, force: bool) -> Result<()> {
+        ports::kill_process(pid, force)
+    }
+
+    // --- Setup Export / Import ---
+
+    pub fn export_setup_json(&self) -> Result<String> {
+        let config = self.load_config()?;
+        let snapshot = SetupSnapshot {
+            schema_version: 1,
+            exported_at: Utc::now().to_rfc3339(),
+            defaults: config.defaults,
+            postgres: config.postgres,
+            services: config.services,
+            projects: config.projects,
+            keep_in_tray: config.keep_in_tray,
+        };
+        Ok(serde_json::to_string_pretty(&snapshot)?)
+    }
+
+    pub fn import_setup_json(&self, json: &str) -> Result<SetupSnapshot> {
+        let snapshot: SetupSnapshot = serde_json::from_str(json)?;
+        let mut config = self.load_config()?;
+        for (tool, ver) in &snapshot.defaults {
+            config.defaults.insert(*tool, ver.clone());
+        }
+        for (ver, pg_cfg) in &snapshot.postgres {
+            config.postgres.insert(ver.clone(), pg_cfg.clone());
+        }
+        for (key, svc_cfg) in &snapshot.services {
+            config.services.insert(key.clone(), svc_cfg.clone());
+        }
+        for proj in &snapshot.projects {
+            if !config.projects.iter().any(|p| p.path == proj.path) {
+                config.projects.push(proj.clone());
+            }
+        }
+        config.keep_in_tray = snapshot.keep_in_tray;
+        config.save(&self.paths)?;
+        shims::rebuild_all_shims(&self.paths, &config)?;
+        Ok(snapshot)
+    }
+
     fn resolve_installed_version(&self, tool: ToolId, query: &str) -> Result<String> {
         let installed: Vec<String> = self
             .list_installed(tool)?
@@ -730,6 +1041,89 @@ impl ToolManager {
     }
 }
 
+fn find_brew_binary() -> Option<PathBuf> {
+    for candidate in ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"] {
+        let p = PathBuf::from(candidate);
+        if p.is_file() {
+            return Some(p);
+        }
+    }
+    if let Some(path_var) = std::env::var_os("PATH") {
+        for dir in std::env::split_paths(&path_var) {
+            let p = dir.join("brew");
+            if p.is_file() {
+                return Some(p);
+            }
+        }
+    }
+    None
+}
+
+fn find_proto_binary() -> Option<PathBuf> {
+    if let Some(home) = dirs::home_dir() {
+        let p = home.join(".proto/bin/proto");
+        if p.is_file() {
+            return Some(p);
+        }
+    }
+    None
+}
+
+/// Returns true when a Homebrew formula folder has multiple installed version kegs
+/// AND `keg_path` is NOT the currently linked `opt/<formula>` keg (so removing just
+/// that single old keg safely cleans it up without uninstalling the newer version).
+fn is_old_unlinked_homebrew_keg(keg_path: &Path, formula: &str) -> bool {
+    let Some(formula_dir) = keg_path.parent() else {
+        return false;
+    };
+    let sibling_count = fs::read_dir(formula_dir)
+        .map(|rd| {
+            rd.flatten()
+                .filter(|e| {
+                    e.path().is_dir()
+                        && !e.file_name().to_string_lossy().starts_with('.')
+                })
+                .count()
+        })
+        .unwrap_or(0);
+    if sibling_count <= 1 {
+        return false;
+    }
+
+    let Some(cellar_dir) = formula_dir.parent() else {
+        return false;
+    };
+    let Some(prefix_dir) = cellar_dir.parent() else {
+        return false;
+    };
+    let opt_link = prefix_dir.join("opt").join(formula);
+    match (fs::canonicalize(&opt_link), fs::canonicalize(keg_path)) {
+        (Ok(linked), Ok(target)) => linked != target,
+        _ => false,
+    }
+}
+
+fn clear_corepack_lkg_if_matches(corepack_root: &Path, key: &str, removed_ver: &str) {
+    let lkg = corepack_root.join("lastKnownGood.json");
+    let Ok(raw) = fs::read_to_string(&lkg) else {
+        return;
+    };
+    let Ok(mut json) = serde_json::from_str::<serde_json::Value>(&raw) else {
+        return;
+    };
+    if let Some(obj) = json.as_object_mut()
+        && obj
+            .get(key)
+            .and_then(|v| v.as_str())
+            .is_some_and(|v| version::normalize(v) == removed_ver)
+    {
+        obj.remove(key);
+        if let Ok(updated) = serde_json::to_string_pretty(&json) {
+            let _ = fs::write(&lkg, updated);
+        }
+    }
+}
+
 fn dir_size_bytes(path: &Path) -> u64 {
     let mut total = 0u64;
     let Ok(entries) = fs::read_dir(path) else {
@@ -746,4 +1140,53 @@ fn dir_size_bytes(path: &Path) -> u64 {
         }
     }
     total
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tempfile::tempdir;
+
+    #[test]
+    fn test_managed_uninstall_and_corepack_lkg_cleanup() {
+        let root = tempdir().unwrap();
+        let paths = AppPaths::from_root(root.path());
+        let mgr = ToolManager::with_paths(paths.clone()).unwrap();
+
+        // Simulate two managed PHP installs
+        for ver in ["8.3.10", "8.4.12"] {
+            let bin = paths.version_bin_dir(ToolId::Php, ver);
+            fs::create_dir_all(&bin).unwrap();
+            fs::write(bin.join("php"), "#!/bin/sh\n").unwrap();
+        }
+        mgr.set_global(ToolId::Php, "8.4.12").unwrap();
+
+        let plan = mgr.uninstall_plan(ToolId::Php, "8.4.12").unwrap();
+        assert_eq!(plan.version, "8.4.12");
+        assert!(plan.action_description.contains("8.4.12"));
+
+        let removed = mgr.uninstall(ToolId::Php, "8.4.12").unwrap();
+        assert_eq!(removed, "8.4.12");
+        assert!(!paths.version_dir(ToolId::Php, "8.4.12").exists());
+        // Global default falls back cleanly to remaining 8.3.10
+        assert_eq!(
+            mgr.load_config().unwrap().default_version(ToolId::Php),
+            Some("8.3.10")
+        );
+
+        // Verify Corepack lastKnownGood cleanup helper
+        let cp = tempdir().unwrap();
+        fs::write(
+            cp.path().join("lastKnownGood.json"),
+            r#"{"pnpm": "12.18.0", "yarn": "4.15.0"}"#,
+        )
+        .unwrap();
+        clear_corepack_lkg_if_matches(cp.path(), "pnpm", "12.18.0");
+        let after: serde_json::Value = serde_json::from_str(
+            &fs::read_to_string(cp.path().join("lastKnownGood.json")).unwrap(),
+        )
+        .unwrap();
+        assert!(after.get("pnpm").is_none());
+        assert_eq!(after.get("yarn").and_then(|v| v.as_str()), Some("4.15.0"));
+    }
 }

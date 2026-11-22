@@ -1,5 +1,5 @@
 use crate::AppState;
-use manage_apps_core::{ToolId, ToolManager};
+use manage_apps_core::{ToolId, ToolManager, ToolOverview};
 use serde::Serialize;
 use std::str::FromStr;
 use std::sync::Arc;
@@ -19,12 +19,15 @@ pub struct TrayNotification {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TrayAction {
     OpenApp,
+    OpenPorts,
     OpenTool(ToolId),
     SwitchVersion { tool: ToolId, version: String },
     PostgresStart(String),
     PostgresStop(String),
     PostgresStartAll,
     PostgresStopAll,
+    ServiceStart { tool: ToolId, version: String },
+    ServiceStop { tool: ToolId, version: String },
     Refresh,
     RebuildShims,
     Quit,
@@ -34,6 +37,7 @@ impl TrayAction {
     pub fn to_menu_id(&self) -> String {
         match self {
             TrayAction::OpenApp => "tray:open".into(),
+            TrayAction::OpenPorts => "tray:ports".into(),
             TrayAction::OpenTool(tool) => format!("tray:open_tool:{}", tool.as_str()),
             TrayAction::SwitchVersion { tool, version } => {
                 format!("tray:use:{}:{version}", tool.as_str())
@@ -42,6 +46,12 @@ impl TrayAction {
             TrayAction::PostgresStop(ver) => format!("tray:pg_stop:{ver}"),
             TrayAction::PostgresStartAll => "tray:pg_start_all".into(),
             TrayAction::PostgresStopAll => "tray:pg_stop_all".into(),
+            TrayAction::ServiceStart { tool, version } => {
+                format!("tray:svc_start:{}:{version}", tool.as_str())
+            }
+            TrayAction::ServiceStop { tool, version } => {
+                format!("tray:svc_stop:{}:{version}", tool.as_str())
+            }
             TrayAction::Refresh => "tray:refresh".into(),
             TrayAction::RebuildShims => "tray:reshim".into(),
             TrayAction::Quit => "tray:quit".into(),
@@ -51,6 +61,7 @@ impl TrayAction {
     pub fn from_menu_id(id: &str) -> Option<Self> {
         match id {
             "tray:open" => Some(TrayAction::OpenApp),
+            "tray:ports" => Some(TrayAction::OpenPorts),
             "tray:pg_start_all" => Some(TrayAction::PostgresStartAll),
             "tray:pg_stop_all" => Some(TrayAction::PostgresStopAll),
             "tray:refresh" => Some(TrayAction::Refresh),
@@ -73,6 +84,22 @@ impl TrayAction {
                 }
                 if let Some(ver) = id.strip_prefix("tray:pg_stop:") {
                     return Some(TrayAction::PostgresStop(ver.to_string()));
+                }
+                if let Some(rest) = id.strip_prefix("tray:svc_start:") {
+                    let (tool_str, version) = rest.split_once(':')?;
+                    let tool = ToolId::from_str(tool_str).ok()?;
+                    return Some(TrayAction::ServiceStart {
+                        tool,
+                        version: version.to_string(),
+                    });
+                }
+                if let Some(rest) = id.strip_prefix("tray:svc_stop:") {
+                    let (tool_str, version) = rest.split_once(':')?;
+                    let tool = ToolId::from_str(tool_str).ok()?;
+                    return Some(TrayAction::ServiceStop {
+                        tool,
+                        version: version.to_string(),
+                    });
                 }
                 None
             }
@@ -120,6 +147,60 @@ pub fn show_main_window(app: &AppHandle<Wry>) {
     }
 }
 
+fn add_tool_submenu<'a>(
+    app: &'a AppHandle<Wry>,
+    mut menu_builder: MenuBuilder<'a, Wry, AppHandle<Wry>>,
+    ov: &ToolOverview,
+) -> tauri::Result<MenuBuilder<'a, Wry, AppHandle<Wry>>> {
+    let tool = ov.metadata.id;
+    let label = match &ov.active_version {
+        Some(ver) => format!("{}  ({ver})", ov.metadata.name),
+        None if !ov.installed.is_empty() => {
+            format!("{}  ({} installed)", ov.metadata.name, ov.installed.len())
+        }
+        None => format!("{}  (none)", ov.metadata.name),
+    };
+
+    let mut sub_builder = SubmenuBuilder::new(app, label);
+    if ov.installed.is_empty() {
+        let none_item = MenuItemBuilder::new("No versions installed")
+            .enabled(false)
+            .build(app)?;
+        sub_builder = sub_builder.item(&none_item);
+    } else {
+        for inst in &ov.installed {
+            let item_id = TrayAction::SwitchVersion {
+                tool,
+                version: inst.version.clone(),
+            }
+            .to_menu_id();
+            let item_label = if inst.source.is_managed() {
+                inst.version.clone()
+            } else {
+                format!("{}  [{}]", inst.version, inst.source.label())
+            };
+            let chk = CheckMenuItemBuilder::with_id(item_id, item_label)
+                .checked(inst.is_active)
+                .build(app)?;
+            sub_builder = sub_builder.item(&chk);
+        }
+    }
+
+    let manage_label = if ov.installed.is_empty() {
+        format!("Install {}...", ov.metadata.name)
+    } else {
+        format!("Manage {}...", ov.metadata.name)
+    };
+    let manage_item = MenuItemBuilder::with_id(
+        TrayAction::OpenTool(tool).to_menu_id(),
+        manage_label,
+    )
+    .build(app)?;
+    let submenu = sub_builder.separator().item(&manage_item).build()?;
+    menu_builder = menu_builder.item(&submenu);
+    Ok(menu_builder)
+}
+
 fn build_tray_menu(
     app: &AppHandle<Wry>,
     manager: &ToolManager,
@@ -130,124 +211,120 @@ fn build_tray_menu(
 
     let open_item = MenuItemBuilder::with_id(TrayAction::OpenApp.to_menu_id(), "Open ManageApps")
         .build(app)?;
-    menu_builder = menu_builder.item(&open_item).separator();
+    let ports_item =
+        MenuItemBuilder::with_id(TrayAction::OpenPorts.to_menu_id(), "Port & Process Monitor...")
+            .build(app)?;
+    menu_builder = menu_builder
+        .item(&open_item)
+        .item(&ports_item)
+        .separator();
 
-    // Section 1: Runtimes & Tools Quick Switcher
-    let runtimes_header = MenuItemBuilder::new("Runtimes & Versions")
-        .enabled(false)
-        .build(app)?;
+    let active_count = overviews.iter().filter(|o| o.active_version.is_some()).count();
+
+    // Section 1: Runtimes
+    let runtimes_header = MenuItemBuilder::new("Runtimes").enabled(false).build(app)?;
     menu_builder = menu_builder.item(&runtimes_header);
-
-    let mut active_count = 0usize;
-    let mut pg_services = Vec::new();
-
-    for ov in &overviews {
-        let tool = ov.metadata.id;
-        if ov.active_version.is_some() {
-            active_count += 1;
-        }
-        if tool == ToolId::Postgres {
-            pg_services.extend(ov.postgres_services.clone());
-        }
-
-        let label = match &ov.active_version {
-            Some(ver) => format!("{}  ({ver})", ov.metadata.name),
-            None if !ov.installed.is_empty() => {
-                format!("{}  ({} installed)", ov.metadata.name, ov.installed.len())
-            }
-            None => format!("{}  (none)", ov.metadata.name),
-        };
-
-        let mut sub_builder = SubmenuBuilder::new(app, label);
-        if ov.installed.is_empty() {
-            let none_item = MenuItemBuilder::new("No versions installed")
-                .enabled(false)
-                .build(app)?;
-            sub_builder = sub_builder.item(&none_item);
-        } else {
-            for inst in &ov.installed {
-                let item_id = TrayAction::SwitchVersion {
-                    tool,
-                    version: inst.version.clone(),
-                }
-                .to_menu_id();
-                let item_label = if inst.source.is_managed() {
-                    inst.version.clone()
-                } else {
-                    format!("{}  [{}]", inst.version, inst.source.label())
-                };
-                let chk = CheckMenuItemBuilder::with_id(item_id, item_label)
-                    .checked(inst.is_active)
-                    .build(app)?;
-                sub_builder = sub_builder.item(&chk);
-            }
-        }
-
-        let manage_label = if ov.installed.is_empty() {
-            format!("Install {}...", ov.metadata.name)
-        } else {
-            format!("Manage {}...", ov.metadata.name)
-        };
-        let manage_item = MenuItemBuilder::with_id(
-            TrayAction::OpenTool(tool).to_menu_id(),
-            manage_label,
-        )
-        .build(app)?;
-        let submenu = sub_builder.separator().item(&manage_item).build()?;
-        menu_builder = menu_builder.item(&submenu);
+    for ov in overviews.iter().filter(|o| o.metadata.category == "runtime") {
+        menu_builder = add_tool_submenu(app, menu_builder, ov)?;
     }
 
-    // Section 2: PostgreSQL Services
+    // Section 2: Package Managers
     menu_builder = menu_builder.separator();
-    let pg_header = MenuItemBuilder::new("PostgreSQL Services")
+    let pkg_header = MenuItemBuilder::new("Package Managers")
         .enabled(false)
         .build(app)?;
-    menu_builder = menu_builder.item(&pg_header);
+    menu_builder = menu_builder.item(&pkg_header);
+    for ov in overviews
+        .iter()
+        .filter(|o| o.metadata.category == "package-manager")
+    {
+        menu_builder = add_tool_submenu(app, menu_builder, ov)?;
+    }
 
-    let running_pg = pg_services.iter().filter(|s| s.running).count();
+    // Section 3: Local Services (PostgreSQL + Caddy + Mailpit + Nginx)
+    menu_builder = menu_builder.separator();
+    let svc_header = MenuItemBuilder::new("Local Services")
+        .enabled(false)
+        .build(app)?;
+    menu_builder = menu_builder.item(&svc_header);
 
-    if pg_services.is_empty() {
+    let mut running_services = 0usize;
+    let mut pg_services = Vec::new();
+    let mut generic_services = Vec::new();
+
+    for ov in overviews.iter().filter(|o| o.metadata.category == "service") {
+        pg_services.extend(ov.postgres_services.clone());
+        generic_services.extend(ov.local_services.clone());
+    }
+
+    for svc in &pg_services {
+        if svc.running {
+            running_services += 1;
+        }
+        let (id, text) = if svc.running {
+            (
+                TrayAction::PostgresStop(svc.version.clone()).to_menu_id(),
+                format!("● PostgreSQL {}  (:{}) — Stop", svc.version, svc.port),
+            )
+        } else {
+            (
+                TrayAction::PostgresStart(svc.version.clone()).to_menu_id(),
+                format!("○ PostgreSQL {}  (:{}) — Start", svc.version, svc.port),
+            )
+        };
+        let item = MenuItemBuilder::with_id(id, text).build(app)?;
+        menu_builder = menu_builder.item(&item);
+    }
+
+    for svc in &generic_services {
+        if svc.running {
+            running_services += 1;
+        }
+        let port_display = match svc.secondary_port {
+            Some(ui) => format!(":{}/UI :{ui}", svc.port),
+            None => format!(":{}", svc.port),
+        };
+        let (id, text) = if svc.running {
+            (
+                TrayAction::ServiceStop {
+                    tool: svc.tool,
+                    version: svc.version.clone(),
+                }
+                .to_menu_id(),
+                format!(
+                    "● {} {}  ({port_display}) — Stop",
+                    svc.tool.display_name(),
+                    svc.version
+                ),
+            )
+        } else {
+            (
+                TrayAction::ServiceStart {
+                    tool: svc.tool,
+                    version: svc.version.clone(),
+                }
+                .to_menu_id(),
+                format!(
+                    "○ {} {}  ({port_display}) — Start",
+                    svc.tool.display_name(),
+                    svc.version
+                ),
+            )
+        };
+        let item = MenuItemBuilder::with_id(id, text).build(app)?;
+        menu_builder = menu_builder.item(&item);
+    }
+
+    if pg_services.is_empty() && generic_services.is_empty() {
         let install_pg = MenuItemBuilder::with_id(
             TrayAction::OpenTool(ToolId::Postgres).to_menu_id(),
-            "Install PostgreSQL...",
+            "Install PostgreSQL / Caddy / Mailpit...",
         )
         .build(app)?;
         menu_builder = menu_builder.item(&install_pg);
-    } else {
-        for svc in &pg_services {
-            let (id, text) = if svc.running {
-                (
-                    TrayAction::PostgresStop(svc.version.clone()).to_menu_id(),
-                    format!("● PG {}  (:{}) — Stop", svc.version, svc.port),
-                )
-            } else {
-                (
-                    TrayAction::PostgresStart(svc.version.clone()).to_menu_id(),
-                    format!("○ PG {}  (:{}) — Start", svc.version, svc.port),
-                )
-            };
-            let item = MenuItemBuilder::with_id(id, text).build(app)?;
-            menu_builder = menu_builder.item(&item);
-        }
-
-        if pg_services.len() > 1 {
-            let start_all = MenuItemBuilder::with_id(
-                TrayAction::PostgresStartAll.to_menu_id(),
-                "Start All PostgreSQL",
-            )
-            .enabled(running_pg < pg_services.len())
-            .build(app)?;
-            let stop_all = MenuItemBuilder::with_id(
-                TrayAction::PostgresStopAll.to_menu_id(),
-                "Stop All PostgreSQL",
-            )
-            .enabled(running_pg > 0)
-            .build(app)?;
-            menu_builder = menu_builder.item(&start_all).item(&stop_all);
-        }
     }
 
-    // Section 3: Utilities & Quit
+    // Section 4: Utilities & Quit
     let refresh_item =
         MenuItemBuilder::with_id(TrayAction::Refresh.to_menu_id(), "Refresh Status").build(app)?;
     let reshim_item =
@@ -264,10 +341,10 @@ fn build_tray_menu(
         .item(&quit_item)
         .build()?;
 
-    let tooltip = if running_pg > 0 {
-        format!("ManageApps — {running_pg} PostgreSQL running, {active_count} active")
+    let tooltip = if running_services > 0 {
+        format!("ManageApps — {running_services} service(s) running, {active_count} active")
     } else if active_count > 0 {
-        format!("ManageApps — {active_count} runtimes active")
+        format!("ManageApps — {active_count} tools active")
     } else {
         "ManageApps".to_string()
     };
@@ -280,6 +357,10 @@ fn handle_tray_action(app: &AppHandle<Wry>, action: TrayAction) {
         TrayAction::OpenApp => {
             show_main_window(app);
             refresh_tray(app);
+        }
+        TrayAction::OpenPorts => {
+            show_main_window(app);
+            let _ = app.emit("navigate-route", "ports");
         }
         TrayAction::OpenTool(tool) => {
             show_main_window(app);
@@ -361,6 +442,37 @@ fn execute_background_action(manager: &ToolManager, action: TrayAction) -> TrayN
                 level: "success".into(),
             }
         }
+        TrayAction::ServiceStart { tool, version } => match manager.service_start(tool, &version) {
+            Ok(st) => TrayNotification {
+                message: Some(format!(
+                    "{} {} started ({})",
+                    tool.display_name(),
+                    st.version,
+                    st.url
+                )),
+                level: "success".into(),
+            },
+            Err(e) => TrayNotification {
+                message: Some(format!(
+                    "Failed to start {} {version}: {e}",
+                    tool.display_name()
+                )),
+                level: "error".into(),
+            },
+        },
+        TrayAction::ServiceStop { tool, version } => match manager.service_stop(tool, &version) {
+            Ok(st) => TrayNotification {
+                message: Some(format!("Stopped {} {}", tool.display_name(), st.version)),
+                level: "success".into(),
+            },
+            Err(e) => TrayNotification {
+                message: Some(format!(
+                    "Failed to stop {} {version}: {e}",
+                    tool.display_name()
+                )),
+                level: "error".into(),
+            },
+        },
         TrayAction::RebuildShims => match manager.rebuild_shims() {
             Ok(shims) => TrayNotification {
                 message: Some(format!("Rebuilt {} shims", shims.len())),
@@ -371,11 +483,11 @@ fn execute_background_action(manager: &ToolManager, action: TrayAction) -> TrayN
                 level: "error".into(),
             },
         },
-        TrayAction::Refresh => TrayNotification {
-            message: None,
-            level: "success".into(),
-        },
-        TrayAction::OpenApp | TrayAction::OpenTool(_) | TrayAction::Quit => TrayNotification {
+        TrayAction::Refresh
+        | TrayAction::OpenApp
+        | TrayAction::OpenPorts
+        | TrayAction::OpenTool(_)
+        | TrayAction::Quit => TrayNotification {
             message: None,
             level: "success".into(),
         },
@@ -390,15 +502,22 @@ mod tests {
     fn test_tray_action_id_roundtrip() {
         let cases = vec![
             TrayAction::OpenApp,
+            TrayAction::OpenPorts,
             TrayAction::OpenTool(ToolId::Php),
             TrayAction::SwitchVersion {
-                tool: ToolId::Node,
-                version: "22.14.0".into(),
+                tool: ToolId::Go,
+                version: "1.26.3".into(),
             },
-            TrayAction::PostgresStart("17.12.0".into()),
+            TrayAction::PostgresStart("17".into()),
             TrayAction::PostgresStop("18.7.0".into()),
-            TrayAction::PostgresStartAll,
-            TrayAction::PostgresStopAll,
+            TrayAction::ServiceStart {
+                tool: ToolId::Mailpit,
+                version: "1.34.0".into(),
+            },
+            TrayAction::ServiceStop {
+                tool: ToolId::Nginx,
+                version: "1.27.5".into(),
+            },
             TrayAction::Refresh,
             TrayAction::RebuildShims,
             TrayAction::Quit,

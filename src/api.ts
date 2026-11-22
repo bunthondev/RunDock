@@ -6,11 +6,15 @@ import type {
   DoctorReport,
   InstallProgress,
   InstalledVersion,
+  ListeningPort,
+  LocalServiceStatus,
   PostgresServiceStatus,
   ProjectSummary,
   RemoteVersion,
+  SetupSnapshot,
   ToolId,
   ToolOverview,
+  UninstallPlan,
 } from "./types";
 
 export const api = {
@@ -24,6 +28,9 @@ export const api = {
 
   installVersion: (tool: ToolId, version: string) =>
     invoke<InstalledVersion>("install_version", { tool, version }),
+
+  getUninstallPlan: (tool: ToolId, version: string) =>
+    invoke<UninstallPlan>("get_uninstall_plan", { tool, version }),
 
   uninstallVersion: (tool: ToolId, version: string) =>
     invoke<string>("uninstall_version", { tool, version }),
@@ -74,6 +81,38 @@ export const api = {
   postgresLogs: (version: string, lines = 120) =>
     invoke<string>("postgres_logs", { version, lines }),
 
+  serviceStart: (tool: ToolId, version: string) =>
+    invoke<LocalServiceStatus>("service_start", { tool, version }),
+
+  serviceStop: (tool: ToolId, version: string) =>
+    invoke<LocalServiceStatus>("service_stop", { tool, version }),
+
+  serviceSetPorts: (
+    tool: ToolId,
+    version: string,
+    port: number,
+    secondaryPort?: number
+  ) =>
+    invoke<LocalServiceStatus>("service_set_ports", {
+      tool,
+      version,
+      port,
+      secondaryPort: secondaryPort ?? null,
+    }),
+
+  serviceLogs: (tool: ToolId, version: string, lines = 120) =>
+    invoke<string>("service_logs", { tool, version, lines }),
+
+  listListeningPorts: () => invoke<ListeningPort[]>("list_listening_ports"),
+
+  killPortProcess: (pid: number, force = false) =>
+    invoke<void>("kill_port_process", { pid, force }),
+
+  exportSetupJson: () => invoke<string>("export_setup_json"),
+
+  importSetupJson: (json: string) =>
+    invoke<SetupSnapshot>("import_setup_json", { json }),
+
   pickDirectory: async (): Promise<string | null> => {
     const selected = await open({
       directory: true,
@@ -95,4 +134,7 @@ export const api = {
 
   onNavigateTool: (cb: (tool: ToolId) => void): Promise<UnlistenFn> =>
     listen<ToolId>("navigate-tool", (event) => cb(event.payload)),
+
+  onNavigateRoute: (cb: (routeName: string) => void): Promise<UnlistenFn> =>
+    listen<string>("navigate-route", (event) => cb(event.payload)),
 };

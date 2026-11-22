@@ -1,14 +1,18 @@
 import {
+  Activity,
   FolderGit2,
   LayoutDashboard,
   Layers,
   Terminal,
 } from "lucide-react";
 import {
+  PKG_MANAGER_TOOLS,
+  RUNTIME_TOOLS,
+  SERVICE_TOOLS,
   TOOL_ACCENT,
-  TOOL_ORDER,
   type DoctorReport,
   type NavRoute,
+  type ToolId,
   type ToolOverview,
 } from "../types";
 
@@ -21,6 +25,53 @@ interface SidebarProps {
 
 export function Sidebar({ route, onSelect, overviews, doctor }: SidebarProps) {
   const byTool = new Map(overviews.map((o) => [o.metadata.id, o]));
+
+  const renderToolGroup = (label: string, tools: ToolId[]) => (
+    <div className="nav-section">
+      <div className="nav-section-label">{label}</div>
+      {tools.map((toolId) => {
+        const item = byTool.get(toolId);
+        const isActive = route.kind === "tool" && route.tool === toolId;
+        const runningPg = item?.postgres_services.filter((s) => s.running) ?? [];
+        const runningLocal = item?.local_services.filter((s) => s.running) ?? [];
+        const runningCount = runningPg.length + runningLocal.length;
+        const isRunningService = runningCount > 0;
+        const activeVer = item?.active_version ?? null;
+        const badge = isRunningService
+          ? runningCount === 1
+            ? `● ${runningPg[0]?.version ?? runningLocal[0]?.version}`
+            : `● ${runningCount} on`
+          : activeVer ??
+            (item?.installed.length ? `${item.installed.length} inst` : "—");
+
+        return (
+          <button
+            key={toolId}
+            className={`nav-item ${isActive ? "active" : ""}`}
+            onClick={() => onSelect({ kind: "tool", tool: toolId })}
+          >
+            <span className="nav-item-left">
+              <span
+                className="tool-dot"
+                style={{
+                  background: isRunningService ? "#4ade80" : TOOL_ACCENT[toolId],
+                  boxShadow: isRunningService ? "0 0 8px #4ade80" : undefined,
+                }}
+              />
+              <span>{item?.metadata.name ?? toolId}</span>
+            </span>
+            <span
+              className={`nav-badge ${
+                isRunningService || activeVer ? "nav-badge-active" : ""
+              }`}
+            >
+              {badge}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
 
   return (
     <aside className="sidebar">
@@ -55,42 +106,21 @@ export function Sidebar({ route, onSelect, overviews, doctor }: SidebarProps) {
             <span>Projects</span>
           </span>
         </button>
+
+        <button
+          className={`nav-item ${route.kind === "ports" ? "active" : ""}`}
+          onClick={() => onSelect({ kind: "ports" })}
+        >
+          <span className="nav-item-left">
+            <Activity size={15} />
+            <span>Ports & Processes</span>
+          </span>
+        </button>
       </div>
 
-      <div className="nav-section">
-        <div className="nav-section-label">Runtimes & Services</div>
-        {TOOL_ORDER.map((toolId) => {
-          const item = byTool.get(toolId);
-          const isActive = route.kind === "tool" && route.tool === toolId;
-          const runningPg = item?.postgres_services.some((s) => s.running) ?? false;
-          const activeVer = item?.active_version ?? null;
-          const badge =
-            activeVer ??
-            (item?.installed.length ? `${item.installed.length} inst` : "—");
-
-          return (
-            <button
-              key={toolId}
-              className={`nav-item ${isActive ? "active" : ""}`}
-              onClick={() => onSelect({ kind: "tool", tool: toolId })}
-            >
-              <span className="nav-item-left">
-                <span
-                  className="tool-dot"
-                  style={{
-                    background: TOOL_ACCENT[toolId],
-                    boxShadow: runningPg ? "0 0 8px #4ade80" : undefined,
-                  }}
-                />
-                <span>{item?.metadata.name ?? toolId}</span>
-              </span>
-              <span className={`nav-badge ${activeVer ? "nav-badge-active" : ""}`}>
-                {badge}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      {renderToolGroup("Runtimes", RUNTIME_TOOLS)}
+      {renderToolGroup("Package Managers", PKG_MANAGER_TOOLS)}
+      {renderToolGroup("Local Services", SERVICE_TOOLS)}
 
       <div className="sidebar-footer">
         <button

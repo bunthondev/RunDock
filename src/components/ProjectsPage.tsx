@@ -69,13 +69,11 @@ export function ProjectsPage({
 
   const setToolValue = (project: ProjectSummary, tool: ToolId, value: string) => {
     setDrafts((prev) => {
-      const existing = prev[project.path] ?? {
-        node: project.pins.node?.version ?? "",
-        pnpm: project.pins.pnpm?.version ?? "",
-        python: project.pins.python?.version ?? "",
-        php: project.pins.php?.version ?? "",
-        postgres: project.pins.postgres?.version ?? "",
-      };
+      const existing: Partial<Record<ToolId, string>> =
+        prev[project.path] ??
+        Object.fromEntries(
+          TOOL_ORDER.map((t) => [t, project.pins[t]?.version ?? ""])
+        );
       return {
         ...prev,
         [project.path]: {

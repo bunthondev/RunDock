@@ -63,13 +63,26 @@ pub fn resolve_binary_fast(paths: &AppPaths, bin_name: &str, cwd: &Path) -> Resu
         return Ok((exe, bin_dir));
     }
 
-    // Corepack-cached pnpm uses `bin/pnpm.mjs` (v11+) or `bin/pnpm.cjs` (v9/v10)
+    // Corepack / Berry JS entrypoints (`pnpm.mjs`, `pnpm.cjs`, `yarn.js`)
     if tool == ToolId::Pnpm && bin_name == "pnpm" {
         for script in ["pnpm.mjs", "pnpm.cjs"] {
             let candidate = bin_dir.join(script);
             if candidate.is_file() {
                 return Ok((candidate, bin_dir));
             }
+        }
+    }
+    if tool == ToolId::Yarn && bin_name == "yarn" {
+        let candidate = bin_dir.join("yarn.js");
+        if candidate.is_file() {
+            return Ok((candidate, bin_dir));
+        }
+    }
+    // Proto Bun places `bun` directly in version dir; handle `bunx` -> `bun x` fallback if needed
+    if tool == ToolId::Bun && bin_name == "bunx" {
+        let bun_exe = bin_dir.join("bun");
+        if bun_exe.exists() {
+            return Ok((bun_exe, bin_dir));
         }
     }
 
@@ -80,7 +93,7 @@ pub fn resolve_binary_fast(paths: &AppPaths, bin_name: &str, cwd: &Path) -> Resu
     )))
 }
 
-/// Resolves the executable + optional prefix arguments (e.g. `node <pnpm.mjs>` for Corepack pnpm).
+/// Resolves the executable + optional prefix arguments (e.g. `node <pnpm.mjs>` or `node <yarn.js>`).
 pub fn resolve_command_fast(
     paths: &AppPaths,
     bin_name: &str,
@@ -91,7 +104,7 @@ pub fn resolve_command_fast(
     if target
         .extension()
         .and_then(|e| e.to_str())
-        .is_some_and(|ext| ext == "mjs" || ext == "cjs")
+        .is_some_and(|ext| ext == "js" || ext == "mjs" || ext == "cjs")
     {
         let mut extra_path_dirs = vec![bin_dir];
         let node_prog = match resolve_binary_fast(paths, "node", cwd) {
@@ -105,6 +118,17 @@ pub fn resolve_command_fast(
             program: node_prog,
             prefix_args: vec![target.to_string_lossy().to_string()],
             extra_path_dirs,
+        });
+    }
+
+    // If `bunx` fell back to `bun` binary directly, invoke `bun x ...`
+    if bin_name == "bunx"
+        && target.file_name().and_then(|n| n.to_str()) == Some("bun")
+    {
+        return Ok(ResolvedCommand {
+            program: target,
+            prefix_args: vec!["x".to_string()],
+            extra_path_dirs: vec![bin_dir],
         });
     }
 
@@ -188,6 +212,11 @@ fn write_shim(paths: &AppPaths, bin_name: &str, tool: ToolId) -> Result<()> {
 fi
 if [ -f "$ACTIVE_BIN/pnpm.cjs" ]; then
   exec node "$ACTIVE_BIN/pnpm.cjs" "$@"
+fi
+"#
+    } else if tool == ToolId::Yarn && bin_name == "yarn" {
+        r#"if [ -f "$ACTIVE_BIN/yarn.js" ]; then
+  exec node "$ACTIVE_BIN/yarn.js" "$@"
 fi
 "#
     } else {

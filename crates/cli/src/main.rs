@@ -65,10 +65,73 @@ enum Commands {
     Doctor,
     /// Show curated tips & tricks cheatsheet for a tool (e.g. `manage-apps tips python`)
     Tips { tool: ToolId },
+    /// Inspect listening TCP ports or stop a process by PID
+    Ports {
+        /// Terminate a listening process by PID
+        #[arg(long)]
+        kill: Option<u32>,
+        /// Use SIGKILL instead of SIGTERM when stopping a PID
+        #[arg(long)]
+        force: bool,
+    },
+    /// Export ManageApps setup (defaults, service ports, projects) as JSON
+    Export {
+        /// Optional file path to write JSON (defaults to stdout)
+        #[arg(short, long)]
+        output: Option<std::path::PathBuf>,
+    },
+    /// Import a previously exported ManageApps JSON setup snapshot
+    Import {
+        /// Path to exported JSON snapshot file
+        file: std::path::PathBuf,
+    },
     /// Manage local PostgreSQL clusters (init, start, stop, status, logs, port)
     Pg {
         #[command(subcommand)]
         action: PgCommands,
+    },
+    /// Manage local services (Caddy, Mailpit, Nginx)
+    Service {
+        #[command(subcommand)]
+        action: ServiceCommands,
+    },
+}
+
+#[derive(Subcommand)]
+enum ServiceCommands {
+    /// Start a local service (e.g. `manage-apps service start mailpit latest`)
+    Start {
+        tool: ToolId,
+        #[arg(default_value = "latest")]
+        version: String,
+    },
+    /// Stop a local service
+    Stop {
+        tool: ToolId,
+        #[arg(default_value = "latest")]
+        version: String,
+    },
+    /// Check local service status & endpoints
+    Status {
+        tool: ToolId,
+        #[arg(default_value = "latest")]
+        version: String,
+    },
+    /// Configure service port (and optional secondary Web UI port for Mailpit)
+    Port {
+        tool: ToolId,
+        version: String,
+        port: u16,
+        #[arg(long)]
+        ui_port: Option<u16>,
+    },
+    /// Print recent logs for a local service
+    Logs {
+        tool: ToolId,
+        #[arg(default_value = "latest")]
+        version: String,
+        #[arg(long, default_value_t = 60)]
+        lines: usize,
     },
 }
 
@@ -221,6 +284,9 @@ async fn run_cli() -> Result<()> {
         }
 
         Commands::Uninstall { tool, version } => {
+            let plan = manager.uninstall_plan(tool, &version)?;
+            println!("Uninstalling {} {} ({})...", tool.display_name(), plan.version, plan.source.label());
+            println!("  Action: {}", plan.action_description);
             let removed = manager.uninstall(tool, &version)?;
             println!("Uninstalled {} {removed}", tool.display_name());
         }
@@ -403,6 +469,115 @@ async fn run_cli() -> Result<()> {
                 println!();
             }
         }
+
+        Commands::Ports { kill, force } => {
+            if let Some(pid) = kill {
+                manager.kill_port_process(pid, force)?;
+                println!(
+                    "Sent {} to PID {pid}",
+                    if force { "SIGKILL" } else { "SIGTERM" }
+                );
+            } else {
+                let ports = manager.list_listening_ports()?;
+                if ports.is_empty() {
+                    println!("No listening TCP ports found.");
+                } else {
+                    println!(
+                        "{:<7} {:<8} {:<16} {:<16} {}",
+                        "PORT", "PID", "SERVICE", "PROCESS", "ADDRESS"
+                    );
+                    for p in ports {
+                        let svc = p.known_service.as_deref().unwrap_or("—");
+                        println!(
+                            "{:<7} {:<8} {:<16} {:<16} {}",
+                            p.port, p.pid, svc, p.process, p.address
+                        );
+                    }
+                }
+            }
+        }
+
+        Commands::Export { output } => {
+            let json = manager.export_setup_json()?;
+            if let Some(path) = output {
+                std::fs::write(&path, &json)?;
+                println!("Exported ManageApps setup to {}", path.display());
+            } else {
+                println!("{json}");
+            }
+        }
+
+        Commands::Import { file } => {
+            let json = std::fs::read_to_string(&file)?;
+            let snap = manager.import_setup_json(&json)?;
+            println!(
+                "Imported setup ({} defaults, {} projects, {} Postgres configs, {} service configs)",
+                snap.defaults.len(),
+                snap.projects.len(),
+                snap.postgres.len(),
+                snap.services.len()
+            );
+        }
+
+        Commands::Service { action } => match action {
+            ServiceCommands::Start { tool, version } => {
+                let st = manager.service_start(tool, &version)?;
+                println!(
+                    "Started {} {} (PID {:?}) -> {}",
+                    tool.display_name(),
+                    st.version,
+                    st.pid,
+                    st.url
+                );
+                if let Some(sec) = st.secondary_url {
+                    println!("  Secondary endpoint: {sec}");
+                }
+            }
+            ServiceCommands::Stop { tool, version } => {
+                let st = manager.service_stop(tool, &version)?;
+                println!("Stopped {} {}", tool.display_name(), st.version);
+            }
+            ServiceCommands::Status { tool, version } => {
+                let st = manager.service_status(tool, &version)?;
+                println!("{} {}", tool.display_name(), st.version);
+                println!("  Running  : {} (PID: {:?})", st.running, st.pid);
+                println!("  Port     : {}", st.port);
+                if let Some(sp) = st.secondary_port {
+                    println!("  UI Port  : {sp}");
+                }
+                println!("  URL      : {}", st.url);
+                if let Some(sec) = st.secondary_url {
+                    println!("  Endpoint : {sec}");
+                }
+                println!("  Log file : {}", st.log_file);
+            }
+            ServiceCommands::Port {
+                tool,
+                version,
+                port,
+                ui_port,
+            } => {
+                let st = manager.service_set_ports(tool, &version, port, ui_port)?;
+                println!(
+                    "Configured {} {} port -> {} (UI: {:?})",
+                    tool.display_name(),
+                    st.version,
+                    st.port,
+                    st.secondary_port
+                );
+            }
+            ServiceCommands::Logs {
+                tool,
+                version,
+                lines,
+            } => {
+                let logs = manager.service_logs(tool, &version, lines)?;
+                if logs.is_empty() {
+                    bail!("No log entries found for {} {version}", tool.display_name());
+                }
+                println!("{logs}");
+            }
+        },
 
         Commands::Pg { action } => match action {
             PgCommands::Init { version, port } => {

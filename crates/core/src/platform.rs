@@ -99,6 +99,64 @@ impl Platform {
             _ => Err(Error::UnsupportedPlatform(format!("pnpm on {self}"))),
         }
     }
+
+    /// Go official download tuple: `(os, arch)` e.g. `("darwin", "arm64")`.
+    pub fn go_platform(self) -> Result<(&'static str, &'static str)> {
+        match (self.os, self.arch) {
+            (Os::MacOs, Arch::Aarch64) => Ok(("darwin", "arm64")),
+            (Os::MacOs, Arch::X86_64) => Ok(("darwin", "amd64")),
+            (Os::Linux, Arch::Aarch64) => Ok(("linux", "arm64")),
+            (Os::Linux, Arch::X86_64) => Ok(("linux", "amd64")),
+            (Os::Windows, Arch::Aarch64) => Ok(("windows", "arm64")),
+            (Os::Windows, Arch::X86_64) => Ok(("windows", "amd64")),
+        }
+    }
+
+    /// Bun GitHub release asset suffix e.g. `"bun-darwin-aarch64.zip"`.
+    pub fn bun_asset_name(self) -> Result<&'static str> {
+        match (self.os, self.arch) {
+            (Os::MacOs, Arch::Aarch64) => Ok("bun-darwin-aarch64.zip"),
+            (Os::MacOs, Arch::X86_64) => Ok("bun-darwin-x64.zip"),
+            (Os::Linux, Arch::Aarch64) => Ok("bun-linux-aarch64.zip"),
+            (Os::Linux, Arch::X86_64) => Ok("bun-linux-x64.zip"),
+            (Os::Windows, Arch::X86_64) => Ok("bun-windows-x64.zip"),
+            _ => Err(Error::UnsupportedPlatform(format!("Bun on {self}"))),
+        }
+    }
+
+    /// Adoptium Temurin API params: `(os, arch)`.
+    pub fn adoptium_platform(self) -> Result<(&'static str, &'static str)> {
+        match (self.os, self.arch) {
+            (Os::MacOs, Arch::Aarch64) => Ok(("mac", "aarch64")),
+            (Os::MacOs, Arch::X86_64) => Ok(("mac", "x64")),
+            (Os::Linux, Arch::Aarch64) => Ok(("linux", "aarch64")),
+            (Os::Linux, Arch::X86_64) => Ok(("linux", "x64")),
+            (Os::Windows, Arch::X86_64) => Ok(("windows", "x64")),
+            _ => Err(Error::UnsupportedPlatform(format!("Java on {self}"))),
+        }
+    }
+
+    /// Caddy GitHub release suffix e.g. `"mac_arm64.tar.gz"`.
+    pub fn caddy_suffix(self) -> Result<&'static str> {
+        match (self.os, self.arch) {
+            (Os::MacOs, Arch::Aarch64) => Ok("mac_arm64.tar.gz"),
+            (Os::MacOs, Arch::X86_64) => Ok("mac_amd64.tar.gz"),
+            (Os::Linux, Arch::Aarch64) => Ok("linux_arm64.tar.gz"),
+            (Os::Linux, Arch::X86_64) => Ok("linux_amd64.tar.gz"),
+            _ => Err(Error::UnsupportedPlatform(format!("Caddy on {self}"))),
+        }
+    }
+
+    /// Mailpit GitHub release asset name e.g. `"mailpit-darwin-arm64.tar.gz"`.
+    pub fn mailpit_asset_name(self) -> Result<&'static str> {
+        match (self.os, self.arch) {
+            (Os::MacOs, Arch::Aarch64) => Ok("mailpit-darwin-arm64.tar.gz"),
+            (Os::MacOs, Arch::X86_64) => Ok("mailpit-darwin-amd64.tar.gz"),
+            (Os::Linux, Arch::Aarch64) => Ok("mailpit-linux-arm64.tar.gz"),
+            (Os::Linux, Arch::X86_64) => Ok("mailpit-linux-amd64.tar.gz"),
+            _ => Err(Error::UnsupportedPlatform(format!("Mailpit on {self}"))),
+        }
+    }
 }
 
 impl fmt::Display for Platform {

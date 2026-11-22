@@ -2,6 +2,7 @@ use crate::error::{Error, Result};
 use crate::paths::AppPaths;
 use crate::postgres::PostgresVersionConfig;
 use crate::providers::ToolId;
+use crate::services::ServiceConfig;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
@@ -28,6 +29,10 @@ pub struct GlobalConfig {
     #[serde(default)]
     pub postgres: BTreeMap<String, PostgresVersionConfig>,
 
+    /// Per-version local service settings (Caddy, Mailpit, Nginx).
+    #[serde(default)]
+    pub services: BTreeMap<String, ServiceConfig>,
+
     /// Keep desktop app alive in the menu bar / system tray when closing the window.
     #[serde(default = "default_true")]
     pub keep_in_tray: bool,
@@ -39,9 +44,22 @@ impl Default for GlobalConfig {
             defaults: BTreeMap::new(),
             projects: Vec::new(),
             postgres: BTreeMap::new(),
+            services: BTreeMap::new(),
             keep_in_tray: true,
         }
     }
+}
+
+/// Portable JSON snapshot for exporting / importing ManageApps setup across machines.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SetupSnapshot {
+    pub schema_version: u32,
+    pub exported_at: String,
+    pub defaults: BTreeMap<ToolId, String>,
+    pub postgres: BTreeMap<String, PostgresVersionConfig>,
+    pub services: BTreeMap<String, ServiceConfig>,
+    pub projects: Vec<ProjectEntry>,
+    pub keep_in_tray: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -242,10 +260,20 @@ pub fn inspect_directory_pins(dir: &Path) -> BTreeMap<ToolId, ResolvedSource> {
 fn parse_tool_versions(content: &str, tool: ToolId) -> Option<String> {
     let aliases: &[&str] = match tool {
         ToolId::Node => &["node", "nodejs"],
-        ToolId::Pnpm => &["pnpm"],
         ToolId::Python => &["python"],
         ToolId::Php => &["php"],
+        ToolId::Go => &["go", "golang"],
+        ToolId::Bun => &["bun"],
+        ToolId::Deno => &["deno"],
+        ToolId::Java => &["java", "jdk", "openjdk"],
+        ToolId::Pnpm => &["pnpm"],
+        ToolId::Yarn => &["yarn"],
+        ToolId::Composer => &["composer"],
+        ToolId::Uv => &["uv"],
         ToolId::Postgres => &["postgres", "postgresql"],
+        ToolId::Caddy => &["caddy"],
+        ToolId::Mailpit => &["mailpit"],
+        ToolId::Nginx => &["nginx"],
     };
 
     for line in content.lines() {
@@ -277,43 +305,68 @@ fn check_ecosystem_files(dir: &Path, tool: ToolId) -> Option<ResolvedSource> {
             }
             None
         }
-        ToolId::Python => {
-            let p = dir.join(".python-version");
-            read_single_line_version(&p).map(|ver| ResolvedSource {
-                version: ver,
-                source: ".python-version".to_string(),
-                path: Some(p.to_string_lossy().to_string()),
-            })
-        }
-        ToolId::Php => {
-            let p = dir.join(".php-version");
-            read_single_line_version(&p).map(|ver| ResolvedSource {
-                version: ver,
-                source: ".php-version".to_string(),
-                path: Some(p.to_string_lossy().to_string()),
-            })
-        }
-        ToolId::Pnpm => {
-            let pkg = dir.join("package.json");
-            if pkg.is_file()
-                && let Ok(raw) = fs::read_to_string(&pkg)
-                && let Ok(json) = serde_json::from_str::<serde_json::Value>(&raw)
-                && let Some(pm) = json.get("packageManager").and_then(|v| v.as_str())
-                && let Some(rest) = pm.strip_prefix("pnpm@")
+        ToolId::Python => read_named_version_file(dir, ".python-version"),
+        ToolId::Php => read_named_version_file(dir, ".php-version"),
+        ToolId::Bun => read_named_version_file(dir, ".bun-version"),
+        ToolId::Deno => read_named_version_file(dir, ".deno-version"),
+        ToolId::Java => read_named_version_file(dir, ".java-version"),
+        ToolId::Go => {
+            if let Some(found) = read_named_version_file(dir, ".go-version") {
+                return Some(found);
+            }
+            let gomod = dir.join("go.mod");
+            if gomod.is_file()
+                && let Ok(raw) = fs::read_to_string(&gomod)
             {
-                let clean = rest.split('+').next().unwrap_or(rest).trim();
-                if !clean.is_empty() {
-                    return Some(ResolvedSource {
-                        version: clean.to_string(),
-                        source: "package.json".to_string(),
-                        path: Some(pkg.to_string_lossy().to_string()),
-                    });
+                for line in raw.lines() {
+                    let trimmed = line.trim();
+                    if let Some(rest) = trimmed.strip_prefix("go ") {
+                        let ver = rest.trim();
+                        if ver.chars().next().is_some_and(|c| c.is_ascii_digit()) {
+                            return Some(ResolvedSource {
+                                version: ver.to_string(),
+                                source: "go.mod".to_string(),
+                                path: Some(gomod.to_string_lossy().to_string()),
+                            });
+                        }
+                    }
                 }
             }
             None
         }
-        ToolId::Postgres => None,
+        ToolId::Pnpm => read_package_manager_field(dir, "pnpm@"),
+        ToolId::Yarn => read_package_manager_field(dir, "yarn@"),
+        _ => None,
     }
+}
+
+fn read_named_version_file(dir: &Path, filename: &str) -> Option<ResolvedSource> {
+    let p = dir.join(filename);
+    read_single_line_version(&p).map(|ver| ResolvedSource {
+        version: ver,
+        source: filename.to_string(),
+        path: Some(p.to_string_lossy().to_string()),
+    })
+}
+
+fn read_package_manager_field(dir: &Path, prefix: &str) -> Option<ResolvedSource> {
+    let pkg = dir.join("package.json");
+    if pkg.is_file()
+        && let Ok(raw) = fs::read_to_string(&pkg)
+        && let Ok(json) = serde_json::from_str::<serde_json::Value>(&raw)
+        && let Some(pm) = json.get("packageManager").and_then(|v| v.as_str())
+        && let Some(rest) = pm.strip_prefix(prefix)
+    {
+        let clean = rest.split('+').next().unwrap_or(rest).trim();
+        if !clean.is_empty() {
+            return Some(ResolvedSource {
+                version: clean.to_string(),
+                source: "package.json".to_string(),
+                path: Some(pkg.to_string_lossy().to_string()),
+            });
+        }
+    }
+    None
 }
 
 fn read_single_line_version(path: &Path) -> Option<String> {

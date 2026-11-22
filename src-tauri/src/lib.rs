@@ -1,8 +1,9 @@
 mod tray;
 
 use manage_apps_core::{
-    ActiveToolStatus, DoctorReport, InstallProgress, InstalledVersion, PostgresServiceStatus,
-    ProjectSummary, RemoteVersion, ToolId, ToolManager, ToolOverview, shims,
+    ActiveToolStatus, DoctorReport, InstallProgress, InstalledVersion, ListeningPort,
+    LocalServiceStatus, PostgresServiceStatus, ProjectSummary, RemoteVersion, SetupSnapshot,
+    ToolId, ToolManager, ToolOverview, UninstallPlan, shims,
 };
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -54,13 +55,29 @@ async fn install_version(
 }
 
 #[tauri::command]
-fn uninstall_version(
+fn get_uninstall_plan(
+    state: State<'_, AppState>,
+    tool: ToolId,
+    version: String,
+) -> Result<UninstallPlan, String> {
+    state
+        .manager
+        .uninstall_plan(tool, &version)
+        .map_err(map_err)
+}
+
+#[tauri::command]
+async fn uninstall_version(
     app: AppHandle,
     state: State<'_, AppState>,
     tool: ToolId,
     version: String,
 ) -> Result<String, String> {
-    let res = state.manager.uninstall(tool, &version).map_err(map_err)?;
+    let manager = state.manager.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || manager.uninstall(tool, &version))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(map_err)?;
     tray::refresh_tray(&app);
     Ok(res)
 }
@@ -238,6 +255,90 @@ fn postgres_logs(
         .map_err(map_err)
 }
 
+#[tauri::command]
+fn service_start(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    tool: ToolId,
+    version: String,
+) -> Result<LocalServiceStatus, String> {
+    let res = state.manager.service_start(tool, &version).map_err(map_err)?;
+    tray::refresh_tray(&app);
+    Ok(res)
+}
+
+#[tauri::command]
+fn service_stop(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    tool: ToolId,
+    version: String,
+) -> Result<LocalServiceStatus, String> {
+    let res = state.manager.service_stop(tool, &version).map_err(map_err)?;
+    tray::refresh_tray(&app);
+    Ok(res)
+}
+
+#[tauri::command]
+fn service_set_ports(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    tool: ToolId,
+    version: String,
+    port: u16,
+    secondary_port: Option<u16>,
+) -> Result<LocalServiceStatus, String> {
+    let res = state
+        .manager
+        .service_set_ports(tool, &version, port, secondary_port)
+        .map_err(map_err)?;
+    tray::refresh_tray(&app);
+    Ok(res)
+}
+
+#[tauri::command]
+fn service_logs(
+    state: State<'_, AppState>,
+    tool: ToolId,
+    version: String,
+    lines: Option<usize>,
+) -> Result<String, String> {
+    state
+        .manager
+        .service_logs(tool, &version, lines.unwrap_or(100))
+        .map_err(map_err)
+}
+
+#[tauri::command]
+fn list_listening_ports(state: State<'_, AppState>) -> Result<Vec<ListeningPort>, String> {
+    state.manager.list_listening_ports().map_err(map_err)
+}
+
+#[tauri::command]
+fn kill_port_process(
+    state: State<'_, AppState>,
+    pid: u32,
+    force: bool,
+) -> Result<(), String> {
+    state.manager.kill_port_process(pid, force).map_err(map_err)
+}
+
+#[tauri::command]
+fn export_setup_json(state: State<'_, AppState>) -> Result<String, String> {
+    state.manager.export_setup_json().map_err(map_err)
+}
+
+#[tauri::command]
+fn import_setup_json(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    json: String,
+) -> Result<SetupSnapshot, String> {
+    let res = state.manager.import_setup_json(&json).map_err(map_err)?;
+    tray::refresh_tray(&app);
+    Ok(res)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let manager = Arc::new(
@@ -269,6 +370,7 @@ pub fn run() {
             get_overview,
             get_remote_versions,
             install_version,
+            get_uninstall_plan,
             uninstall_version,
             set_global_version,
             get_current_status,
@@ -287,6 +389,14 @@ pub fn run() {
             postgres_stop,
             postgres_set_port,
             postgres_logs,
+            service_start,
+            service_stop,
+            service_set_ports,
+            service_logs,
+            list_listening_ports,
+            kill_port_process,
+            export_setup_json,
+            import_setup_json,
         ])
         .run(tauri::generate_context!())
         .expect("error while running ManageApps");

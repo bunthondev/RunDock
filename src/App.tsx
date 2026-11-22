@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import { OverviewPage } from "./components/OverviewPage";
+import { PortsPage } from "./components/PortsPage";
 import { ProjectsPage } from "./components/ProjectsPage";
 import { SettingsPage } from "./components/SettingsPage";
 import { Sidebar } from "./components/Sidebar";
@@ -77,6 +78,12 @@ export default function App() {
       api.onNavigateTool((tool) => {
         setRoute({ kind: "tool", tool });
       }),
+      api.onNavigateRoute((routeName) => {
+        if (routeName === "ports") setRoute({ kind: "ports" });
+        else if (routeName === "projects") setRoute({ kind: "projects" });
+        else if (routeName === "settings") setRoute({ kind: "settings" });
+        else setRoute({ kind: "overview" });
+      }),
     ])
       .then((fns) => {
         cleanups.push(...fns);
@@ -132,6 +139,8 @@ export default function App() {
             onNotify={notify}
           />
         )}
+
+        {route.kind === "ports" && <PortsPage onNotify={notify} />}
 
         {route.kind === "settings" && (
           <SettingsPage
