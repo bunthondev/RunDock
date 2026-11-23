@@ -1,6 +1,6 @@
 mod tray;
 
-use manage_apps_core::{
+use rundock_core::{
     ActiveToolStatus, DoctorReport, InstallProgress, InstalledVersion, ListeningPort,
     LocalServiceStatus, PostgresServiceStatus, ProjectSummary, RemoteVersion, SetupSnapshot,
     ToolId, ToolManager, ToolOverview, UninstallPlan, shims,
@@ -14,7 +14,7 @@ pub struct AppState {
     pub manager: Arc<ToolManager>,
 }
 
-fn map_err(err: manage_apps_core::Error) -> String {
+fn map_err(err: rundock_core::Error) -> String {
     err.to_string()
 }
 
@@ -105,7 +105,7 @@ fn get_current_status(
     ToolId::all()
         .iter()
         .map(|&tool| state.manager.resolve_active(tool, &dir))
-        .collect::<manage_apps_core::Result<Vec<_>>>()
+        .collect::<rundock_core::Result<Vec<_>>>()
         .map_err(map_err)
 }
 
@@ -162,19 +162,19 @@ fn install_cli_binary(app: AppHandle, state: State<'_, AppState>) -> Result<Stri
     let current_exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let mut candidates = Vec::new();
     if let Some(dir) = current_exe.parent() {
-        candidates.push(dir.join("manage-apps"));
+        candidates.push(dir.join("rundock"));
     }
     if let Ok(cwd) = std::env::current_dir() {
-        candidates.push(cwd.join("target/release/manage-apps"));
-        candidates.push(cwd.join("target/debug/manage-apps"));
+        candidates.push(cwd.join("target/release/rundock"));
+        candidates.push(cwd.join("target/debug/rundock"));
         if let Some(parent) = cwd.parent() {
-            candidates.push(parent.join("target/release/manage-apps"));
-            candidates.push(parent.join("target/debug/manage-apps"));
+            candidates.push(parent.join("target/release/rundock"));
+            candidates.push(parent.join("target/debug/rundock"));
         }
     }
 
     let found = candidates.into_iter().find(|p| p.is_file()).ok_or_else(|| {
-        "CLI binary not found yet. Build it first with `cargo build --release -p manage-apps-cli` or run `manage-apps setup`."
+        "CLI binary not found yet. Build it first with `cargo build --release -p rundock-cli` or run `rundock setup`."
             .to_string()
     })?;
 
@@ -342,7 +342,7 @@ fn import_setup_json(
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let manager = Arc::new(
-        ToolManager::new().expect("failed to initialize ManageApps ToolManager"),
+        ToolManager::new().expect("failed to initialize RunDock ToolManager"),
     );
     let tray_manager = manager.clone();
 
@@ -399,5 +399,5 @@ pub fn run() {
             import_setup_json,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running ManageApps");
+        .expect("error while running RunDock");
 }

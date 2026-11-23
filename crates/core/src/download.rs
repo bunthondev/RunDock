@@ -17,7 +17,7 @@ pub struct DownloadProgress {
 
 pub fn build_http_client() -> Result<Client> {
     let client = Client::builder()
-        .user_agent(concat!("manage-apps/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("rundock/", env!("CARGO_PKG_VERSION")))
         .build()?;
     Ok(client)
 }

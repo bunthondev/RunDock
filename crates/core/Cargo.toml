@@ -1,5 +1,5 @@
 [package]
-name = "manage-apps-core"
+name = "rundock-core"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

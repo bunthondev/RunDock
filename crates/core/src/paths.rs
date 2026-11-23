@@ -3,8 +3,8 @@ use crate::providers::ToolId;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// Manages the self-contained directory layout under `~/.manage-apps`
-/// (overridable via `MANAGE_APPS_HOME`).
+/// Manages the self-contained directory layout under `~/.rundock`
+/// (overridable via `RUNDOCK_HOME`).
 #[derive(Debug, Clone)]
 pub struct AppPaths {
     root: PathBuf,
@@ -13,8 +13,8 @@ pub struct AppPaths {
 
 impl AppPaths {
     pub fn detect() -> Result<Self> {
-        let scan_external = std::env::var("MANAGE_APPS_NO_EXTERNAL").is_err();
-        if let Ok(custom) = std::env::var("MANAGE_APPS_HOME") {
+        let scan_external = std::env::var("RUNDOCK_NO_EXTERNAL").is_err();
+        if let Ok(custom) = std::env::var("RUNDOCK_HOME") {
             let trimmed = custom.trim();
             if !trimmed.is_empty() {
                 return Ok(Self {
@@ -26,7 +26,7 @@ impl AppPaths {
         let home = dirs::home_dir()
             .ok_or_else(|| Error::Other("could not determine home directory".into()))?;
         Ok(Self {
-            root: home.join(".manage-apps"),
+            root: home.join(".rundock"),
             scan_external,
         })
     }
@@ -60,7 +60,7 @@ impl AppPaths {
     }
 
     pub fn cli_binary(&self) -> PathBuf {
-        self.bin_dir().join("manage-apps")
+        self.bin_dir().join("rundock")
     }
 
     pub fn shims_dir(&self) -> PathBuf {

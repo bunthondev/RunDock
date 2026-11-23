@@ -350,7 +350,7 @@ fn ensure_starter_site(
     let index = www.join("index.html");
     if !index.exists() {
         let html = format!(
-            "<!doctype html><html><body style='font-family:system-ui;padding:40px'><h1>{name} {version}</h1><p>Running via ManageApps on port {}.</p></body></html>\n",
+            "<!doctype html><html><body style='font-family:system-ui;padding:40px'><h1>{name} {version}</h1><p>Running via RunDock on port {}.</p></body></html>\n",
             cfg.port
         );
         let _ = fs::write(&index, html);

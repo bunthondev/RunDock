@@ -84,16 +84,16 @@ fn python_tips(ver: &str) -> Vec<ToolTip> {
         ToolTip {
             id: "py-pin".into(),
             title: "Pin Python version per project".into(),
-            category: "ManageApps".into(),
+            category: "RunDock".into(),
             summary: "Lock a project folder to a specific Python version so `python3` switches automatically when you `cd` into it.".into(),
-            command: Some(format!("manage-apps use python {ver} --local")),
-            note: Some("ManageApps also auto-detects `.python-version` and `.tool-versions` files.".into()),
+            command: Some(format!("rundock use python {ver} --local")),
+            note: Some("RunDock also auto-detects `.python-version` and `.tool-versions` files.".into()),
         },
         ToolTip {
             id: "py-inspect".into(),
             title: "Verify active interpreter & site-packages path".into(),
             category: "Debug".into(),
-            summary: "Quickly confirm whether you're running inside `.venv`, Homebrew Python, or a standalone ManageApps build.".into(),
+            summary: "Quickly confirm whether you're running inside `.venv`, Homebrew Python, or a standalone RunDock build.".into(),
             command: Some("python3 -c \"import sys, site; print(sys.executable); print(sys.version); print(site.getsitepackages())\"".into()),
             note: None,
         },
@@ -149,12 +149,12 @@ fn postgres_tips(ver: &str, port: u16) -> Vec<ToolTip> {
         ToolTip {
             id: "pg-multi-port".into(),
             title: "Run multiple PostgreSQL versions side-by-side".into(),
-            category: "ManageApps".into(),
+            category: "RunDock".into(),
             summary: "Assign a unique port to each installed PostgreSQL version so you can run PG 16 and PG 17 simultaneously.".into(),
             command: Some(format!(
-                "manage-apps pg port {ver} {port}\nmanage-apps pg start {ver}\nmanage-apps pg status {ver}"
+                "rundock pg port {ver} {port}\nrundock pg start {ver}\nrundock pg status {ver}"
             )),
-            note: Some("Each ManageApps cluster stores isolated data in `~/.manage-apps/data/postgres/<version>`.".into()),
+            note: Some("Each RunDock cluster stores isolated data in `~/.rundock/data/postgres/<version>`.".into()),
         },
         ToolTip {
             id: "pg-activity".into(),
@@ -188,10 +188,10 @@ fn php_tips(ver: &str) -> Vec<ToolTip> {
         ToolTip {
             id: "php-pin".into(),
             title: "Pin PHP version per project".into(),
-            category: "ManageApps".into(),
+            category: "RunDock".into(),
             summary: "Keep legacy PHP 7.4/8.2 apps working alongside modern PHP 8.4/8.5 projects automatically.".into(),
-            command: Some(format!("manage-apps use php {ver} --local")),
-            note: Some("ManageApps shims also auto-detect `.php-version` and `.tool-versions`.".into()),
+            command: Some(format!("rundock use php {ver} --local")),
+            note: Some("RunDock shims also auto-detect `.php-version` and `.tool-versions`.".into()),
         },
         ToolTip {
             id: "php-composer".into(),
@@ -233,10 +233,10 @@ fn node_tips(ver: &str) -> Vec<ToolTip> {
         ToolTip {
             id: "node-pin".into(),
             title: "Pin Node version per project".into(),
-            category: "ManageApps".into(),
-            summary: "Lock a repository's Node version in `.manage-apps.toml` so switching directories auto-switches `node`, `npm`, and `npx`.".into(),
-            command: Some(format!("manage-apps use node {ver} --local")),
-            note: Some("ManageApps also auto-detects `.nvmrc`, `.node-version`, and `.tool-versions`.".into()),
+            category: "RunDock".into(),
+            summary: "Lock a repository's Node version in `.rundock.toml` so switching directories auto-switches `node`, `npm`, and `npx`.".into(),
+            command: Some(format!("rundock use node {ver} --local")),
+            note: Some("RunDock also auto-detects `.nvmrc`, `.node-version`, and `.tool-versions`.".into()),
         },
         ToolTip {
             id: "node-ts".into(),
@@ -266,8 +266,8 @@ fn node_tips(ver: &str) -> Vec<ToolTip> {
             id: "node-which".into(),
             title: "Verify resolved Node path & global packages".into(),
             category: "Environment".into(),
-            summary: "Check which Node installation ManageApps resolved in the current folder and inspect globally installed CLIs.".into(),
-            command: Some("manage-apps which node && node -v && npm ls -g --depth=0".into()),
+            summary: "Check which Node installation RunDock resolved in the current folder and inspect globally installed CLIs.".into(),
+            command: Some("rundock which node && node -v && npm ls -g --depth=0".into()),
             note: None,
         },
     ]
@@ -278,10 +278,10 @@ fn pnpm_tips(ver: &str) -> Vec<ToolTip> {
         ToolTip {
             id: "pnpm-pkg-manager".into(),
             title: "Pin pnpm in package.json (auto-detected)".into(),
-            category: "ManageApps".into(),
-            summary: "Declare `packageManager` in `package.json` so both ManageApps shims and teammates use the exact same pnpm version.".into(),
+            category: "RunDock".into(),
+            summary: "Declare `packageManager` in `package.json` so both RunDock shims and teammates use the exact same pnpm version.".into(),
             command: Some(format!("\"packageManager\": \"pnpm@{ver}\"")),
-            note: Some("You can also pin via `manage-apps use pnpm --local` in `.manage-apps.toml`.".into()),
+            note: Some("You can also pin via `rundock use pnpm --local` in `.rundock.toml`.".into()),
         },
         ToolTip {
             id: "pnpm-filter".into(),
@@ -334,7 +334,7 @@ fn go_tips(ver: &str) -> Vec<ToolTip> {
             category: "Workflow".into(),
             summary: "Start a new Go module cleanly and prune unused requirements from `go.mod` / `go.sum`.".into(),
             command: Some("go mod init github.com/you/myapp && go mod tidy".into()),
-            note: Some("ManageApps shims auto-detect the `go X.Y` directive inside `go.mod` as well as `.go-version`.".into()),
+            note: Some("RunDock shims auto-detect the `go X.Y` directive inside `go.mod` as well as `.go-version`.".into()),
         },
         ToolTip {
             id: "go-test-race".into(),
@@ -355,9 +355,9 @@ fn go_tips(ver: &str) -> Vec<ToolTip> {
         ToolTip {
             id: "go-pin".into(),
             title: "Pin Go version per project".into(),
-            category: "ManageApps".into(),
-            summary: "Lock a repository to a specific Go toolchain version in `.manage-apps.toml`.".into(),
-            command: Some(format!("manage-apps use go {ver} --local")),
+            category: "RunDock".into(),
+            summary: "Lock a repository to a specific Go toolchain version in `.rundock.toml`.".into(),
+            command: Some(format!("rundock use go {ver} --local")),
             note: None,
         },
         ToolTip {
@@ -400,9 +400,9 @@ fn bun_tips(ver: &str) -> Vec<ToolTip> {
         ToolTip {
             id: "bun-pin".into(),
             title: "Pin Bun version per project".into(),
-            category: "ManageApps".into(),
-            summary: "Pin Bun via `.manage-apps.toml` (ManageApps also detects `.bun-version` and Proto installs).".into(),
-            command: Some(format!("manage-apps use bun {ver} --local")),
+            category: "RunDock".into(),
+            summary: "Pin Bun via `.rundock.toml` (RunDock also detects `.bun-version` and Proto installs).".into(),
+            command: Some(format!("rundock use bun {ver} --local")),
             note: None,
         },
     ]
@@ -437,9 +437,9 @@ fn deno_tips(ver: &str) -> Vec<ToolTip> {
         ToolTip {
             id: "deno-pin".into(),
             title: "Pin Deno version per project".into(),
-            category: "ManageApps".into(),
+            category: "RunDock".into(),
             summary: "Lock a project folder to a specific Deno version (also auto-detects `.deno-version`).".into(),
-            command: Some(format!("manage-apps use deno {ver} --local")),
+            command: Some(format!("rundock use deno {ver} --local")),
             note: None,
         },
     ]
@@ -449,10 +449,10 @@ fn java_tips(ver: &str) -> Vec<ToolTip> {
     vec![
         ToolTip {
             id: "java-home".into(),
-            title: "Export JAVA_HOME from the active ManageApps JDK".into(),
+            title: "Export JAVA_HOME from the active RunDock JDK".into(),
             category: "Environment".into(),
             summary: "Tools like Maven, Gradle, and Android SDK look for `JAVA_HOME`. Derive it cleanly from the active `java` shim.".into(),
-            command: Some("export JAVA_HOME=\"$(dirname \"$(dirname \"$(manage-apps which java)\")\")\"\necho \"$JAVA_HOME\" && java -version".into()),
+            command: Some("export JAVA_HOME=\"$(dirname \"$(dirname \"$(rundock which java)\")\")\"\necho \"$JAVA_HOME\" && java -version".into()),
             note: None,
         },
         ToolTip {
@@ -466,10 +466,10 @@ fn java_tips(ver: &str) -> Vec<ToolTip> {
         ToolTip {
             id: "java-pin".into(),
             title: "Pin Java LTS version per project (17 vs 21 vs 25)".into(),
-            category: "ManageApps".into(),
+            category: "RunDock".into(),
             summary: "Keep Spring Boot / Android projects on JDK 17 while newer services run JDK 21 or 25.".into(),
-            command: Some(format!("manage-apps use java {ver} --local")),
-            note: Some("ManageApps also detects `.java-version` and `.tool-versions`.".into()),
+            command: Some(format!("rundock use java {ver} --local")),
+            note: Some("RunDock also detects `.java-version` and `.tool-versions`.".into()),
         },
         ToolTip {
             id: "java-heap".into(),
@@ -487,8 +487,8 @@ fn yarn_tips(ver: &str) -> Vec<ToolTip> {
         ToolTip {
             id: "yarn-pkg-manager".into(),
             title: "Pin Yarn version in package.json".into(),
-            category: "ManageApps".into(),
-            summary: "Add `packageManager` so ManageApps shims and Corepack automatically pick the exact Yarn Berry version.".into(),
+            category: "RunDock".into(),
+            summary: "Add `packageManager` so RunDock shims and Corepack automatically pick the exact Yarn Berry version.".into(),
             command: Some(format!("\"packageManager\": \"yarn@{ver}\"")),
             note: None,
         },
@@ -523,9 +523,9 @@ fn composer_tips(ver: &str) -> Vec<ToolTip> {
     vec![
         ToolTip {
             id: "composer-php-shim".into(),
-            title: "Run Composer with your selected ManageApps PHP version".into(),
+            title: "Run Composer with your selected RunDock PHP version".into(),
             category: "Environment".into(),
-            summary: "Composer uses `#!/usr/bin/env php`, so having `~/.manage-apps/shims` on PATH automatically pairs Composer with your active PHP version.".into(),
+            summary: "Composer uses `#!/usr/bin/env php`, so having `~/.rundock/shims` on PATH automatically pairs Composer with your active PHP version.".into(),
             command: Some("composer --version && php -v".into()),
             note: Some("If a package complains about PHP platform mismatch, check `composer check-platform-reqs`.".into()),
         },
@@ -548,9 +548,9 @@ fn composer_tips(ver: &str) -> Vec<ToolTip> {
         ToolTip {
             id: "composer-pin".into(),
             title: "Pin Composer version per project".into(),
-            category: "ManageApps".into(),
+            category: "RunDock".into(),
             summary: "Use Composer 2.2 LTS for older PHP 7.4 projects while keeping Composer 2.x latest globally.".into(),
-            command: Some(format!("manage-apps use composer {ver} --local")),
+            command: Some(format!("rundock use composer {ver} --local")),
             note: None,
         },
     ]
@@ -577,9 +577,9 @@ fn uv_tips(ver: &str) -> Vec<ToolTip> {
         ToolTip {
             id: "uv-pin".into(),
             title: "Pin uv version per project".into(),
-            category: "ManageApps".into(),
+            category: "RunDock".into(),
             summary: "Ensure consistent lockfile resolution across teammates.".into(),
-            command: Some(format!("manage-apps use uv {ver} --local")),
+            command: Some(format!("rundock use uv {ver} --local")),
             note: None,
         },
         ToolTip {
@@ -601,7 +601,7 @@ fn caddy_tips(ver: &str, port: u16) -> Vec<ToolTip> {
             category: "Workflow".into(),
             summary: "Spin up an instant file server with directory listing on a chosen port.".into(),
             command: Some(format!("caddy file-server --listen 127.0.0.1:{port} --browse")),
-            note: Some("Or start the managed Caddy service above to serve `~/.manage-apps/data/caddy/<ver>/www`.".into()),
+            note: Some("Or start the managed Caddy service above to serve `~/.rundock/data/caddy/<ver>/www`.".into()),
         },
         ToolTip {
             id: "caddy-proxy".into(),
@@ -617,7 +617,7 @@ fn caddy_tips(ver: &str, port: u16) -> Vec<ToolTip> {
             category: "Debug".into(),
             summary: "Check syntax and keep your `Caddyfile` cleanly formatted.".into(),
             command: Some("caddy fmt --overwrite Caddyfile && caddy validate --config Caddyfile".into()),
-            note: Some(format!("Managed service CLI: `manage-apps service start caddy {ver}`")),
+            note: Some(format!("Managed service CLI: `rundock service start caddy {ver}`")),
         },
     ]
 }
@@ -640,7 +640,7 @@ fn mailpit_tips(smtp_port: u16) -> Vec<ToolTip> {
             category: "Debug".into(),
             summary: "Verify Mailpit is accepting SMTP messages right away with `curl`.".into(),
             command: Some(format!(
-                "printf 'Subject: Test\\r\\n\\r\\nHello from ManageApps!' | curl --url smtp://127.0.0.1:{smtp_port} --mail-from dev@local.test --mail-rcpt you@local.test --upload-file -"
+                "printf 'Subject: Test\\r\\n\\r\\nHello from RunDock!' | curl --url smtp://127.0.0.1:{smtp_port} --mail-from dev@local.test --mail-rcpt you@local.test --upload-file -"
             )),
             note: None,
         },
@@ -659,13 +659,13 @@ fn nginx_tips(ver: &str, port: u16) -> Vec<ToolTip> {
     vec![
         ToolTip {
             id: "nginx-isolated".into(),
-            title: "Isolated ManageApps Nginx config (no sudo needed)".into(),
-            category: "ManageApps".into(),
-            summary: "ManageApps generates a clean, non-root `nginx.conf` inside `~/.manage-apps/data/nginx/<version>/` so it never conflicts with Homebrew's `/opt/homebrew/etc/nginx`.".into(),
+            title: "Isolated RunDock Nginx config (no sudo needed)".into(),
+            category: "RunDock".into(),
+            summary: "RunDock generates a clean, non-root `nginx.conf` inside `~/.rundock/data/nginx/<version>/` so it never conflicts with Homebrew's `/opt/homebrew/etc/nginx`.".into(),
             command: Some(format!(
-                "manage-apps service start nginx {ver}\ncurl -i http://127.0.0.1:{port}"
+                "rundock service start nginx {ver}\ncurl -i http://127.0.0.1:{port}"
             )),
-            note: Some("Edit `~/.manage-apps/data/nginx/<ver>/www/index.html` or customize its port above.".into()),
+            note: Some("Edit `~/.rundock/data/nginx/<ver>/www/index.html` or customize its port above.".into()),
         },
         ToolTip {
             id: "nginx-test".into(),
@@ -673,7 +673,7 @@ fn nginx_tips(ver: &str, port: u16) -> Vec<ToolTip> {
             category: "Debug".into(),
             summary: "Always validate syntax and upstream blocks with `-t` before restarting.".into(),
             command: Some(format!(
-                "nginx -t -c ~/.manage-apps/data/nginx/{ver}/nginx.conf"
+                "nginx -t -c ~/.rundock/data/nginx/{ver}/nginx.conf"
             )),
             note: None,
         },

@@ -1,22 +1,19 @@
-# ManageApps
+# RunDock
 
-A fast, self-contained **Rust** version & local service manager (Desktop GUI + CLI + PATH shims) for managing multiple versions of:
+A fast, Rust-powered desktop app, menu bar switcher, CLI (`rundock`), and PATH shim manager for your full local dev stack:
 
-- **Node.js** (`nodejs.org/dist`)
-- **pnpm** (GitHub Releases standalone binaries)
-- **Python** (`astral-sh/python-build-standalone`)
-- **PHP** (`dl.static-php.dev` static-php-cli common builds)
-- **PostgreSQL** (`theseus-rs/postgresql-binaries` + per-version cluster `init`/`start`/`stop`/`port`/`logs`)
-
-Zero Homebrew dependency — everything downloads cleanly into `~/.manage-apps/` (overridable via `MANAGE_APPS_HOME`) with instant global and per-project version switching.
+- **Runtimes**: Node.js, Python, PHP, Go, Bun, Deno, Java (OpenJDK)
+- **Package Managers**: pnpm, Yarn, Composer, uv
+- **Local Services**: PostgreSQL, Caddy, Mailpit, Nginx *(Start / Stop / Ports / Logs)*
+- **Auto-Discovery**: Seamlessly detects and switches existing **Homebrew**, **NVM**, **Proto**, **Corepack**, **Postgres.app**, and local system installs alongside self-contained downloads in `~/.rundock/` (`RUNDOCK_HOME`).
+- **Workflow Tools**: Per-project version pinning (`.rundock.toml`, `.tool-versions`, `.nvmrc`, `.php-version`, `.python-version`, `go.mod`, `package.json`), live **Port & Process Monitor**, **Tips & Tricks** cheatsheets, **macOS Menu Bar** quick switcher, and **Setup Export/Import**.
 
 ## Architecture
 
 ```text
-manage-apps/
-├── crates/core/     # Shared Rust engine (providers, downloads, shims, config, Postgres clusters)
-├── crates/cli/      # Fast CLI binary (`manage-apps`) & ultra-fast synchronous shim dispatcher
-├── src-tauri/       # Tauri v2 desktop backend consuming `manage-apps-core`
+├── crates/core/     # `rundock-core` — providers, discovery, downloads, shims, services, ports, tips
+├── crates/cli/      # `rundock-cli`  — `rundock` CLI & ultra-fast synchronous shim dispatcher
+├── src-tauri/       # `rundock-desktop` — Tauri v2 backend & macOS menu bar tray
 └── src/             # React + TypeScript desktop UI
 ```
 
@@ -25,52 +22,44 @@ manage-apps/
 ### 1. Build & Set Up the CLI
 
 ```bash
-cargo build --release -p manage-apps-cli
-./target/release/manage-apps setup --shell
+cargo build --release -p rundock-cli
+./target/release/rundock setup --shell
 source ~/.zshrc
 ```
 
-### 2. Run the Desktop App (Dev Mode)
+### 2. Launch the Desktop App (Dev Mode)
 
 ```bash
 pnpm install
 pnpm tauri:dev
 ```
 
-### 3. CLI Usage Examples
+*(Build a macOS `.app`/`.dmg` bundle anytime with `pnpm tauri:build`.)*
+
+### 3. CLI Quick Reference
 
 ```bash
-# Discover remote versions
-manage-apps ls-remote node --limit 15
-manage-apps ls-remote php --limit 15
-manage-apps ls-remote python
-manage-apps ls-remote pnpm
-manage-apps ls-remote postgres
+# Inspect installed & active versions
+rundock ls
+rundock current
 
-# Install versions
-manage-apps install node 22
-manage-apps install pnpm latest
-manage-apps install python 3.12
-manage-apps install php 8.4
-manage-apps install postgres 17
+# Install or uninstall any version
+rundock install node 22
+rundock install mailpit latest
+rundock uninstall php 7.4
 
-# Switch global or project-local versions
-manage-apps use node 22
-manage-apps use php 8.4 --local     # writes .manage-apps.toml in CWD
-manage-apps current                 # shows active versions & source files
+# Switch globally or per-project (.rundock.toml)
+rundock use php 8.4
+rundock use python 3.12 --local
 
-# Multi-version PostgreSQL clusters
-manage-apps pg init 17 --port 5432
-manage-apps pg start 17
-manage-apps pg status 17
-manage-apps pg stop 17
+# Manage local services & inspect ports
+rundock pg start 15
+rundock service start caddy latest
+rundock ports
+
+# Curated cheatsheets & portable setup backups
+rundock tips python
+rundock tips postgres
+rundock export -o rundock-setup.json
+rundock import rundock-setup.json
 ```
-
-## Per-Project Auto-Switching
-
-Shims walk up from your current working directory checking in priority order:
-
-1. `.manage-apps.toml`
-2. `.tool-versions` (asdf / mise compatible)
-3. Ecosystem files: `.node-version`, `.nvmrc`, `.python-version`, `.php-version`, and `package.json` (`packageManager: "pnpm@..."`)
-4. Global defaults in `~/.manage-apps/config.toml`

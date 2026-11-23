@@ -22,7 +22,7 @@ pub enum InstallSource {
 impl InstallSource {
     pub fn label(self) -> &'static str {
         match self {
-            InstallSource::Managed => "ManageApps",
+            InstallSource::Managed => "RunDock",
             InstallSource::Homebrew => "Homebrew",
             InstallSource::Nvm => "NVM",
             InstallSource::Proto => "Proto",
@@ -54,13 +54,13 @@ pub struct ActiveSystemVersion {
     pub bin_dir: PathBuf,
 }
 
-/// Discovers all installed versions for `tool`, combining ManageApps-managed installs
+/// Discovers all installed versions for `tool`, combining RunDock-managed installs
 /// with external system installs (Homebrew Cellar, NVM, Proto, Corepack, Postgres.app,
 /// and standard local/system single-binary installs).
 pub fn discover_all_installed(paths: &AppPaths, tool: ToolId) -> Vec<DiscoveredVersion> {
     let mut by_version: BTreeMap<String, DiscoveredVersion> = BTreeMap::new();
 
-    // 1. ManageApps-managed versions (highest precedence)
+    // 1. RunDock-managed versions (highest precedence)
     for item in scan_managed(paths, tool) {
         by_version.insert(item.version.clone(), item);
     }
@@ -304,7 +304,7 @@ fn is_standalone_non_cellar(path: &Path) -> bool {
     }
     let canon = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     let s = canon.to_string_lossy();
-    !s.contains("/Cellar/") && !s.contains("/.manage-apps/")
+    !s.contains("/Cellar/") && !s.contains("/.rundock/")
 }
 
 fn probe_single_binary(
@@ -886,7 +886,7 @@ pub fn scan_postgres_app_dir(versions_dir: &Path) -> Vec<DiscoveredVersion> {
 /// Because Postgres.app bundles 5-6 binaries inside the `.app` even when the user only
 /// created 1-2 clusters (e.g. `var-15`, `var-16`), we filter to the versions that have
 /// an initialized cluster in `~/Library/Application Support/Postgres/var-<ver>` or
-/// `~/.manage-apps/data/postgres/<ver>` whenever any initialized cluster exists.
+/// `~/.rundock/data/postgres/<ver>` whenever any initialized cluster exists.
 pub fn scan_postgres_app_with_data(
     versions_dir: &Path,
     app_support_dir: Option<&Path>,

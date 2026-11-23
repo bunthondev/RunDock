@@ -4,7 +4,7 @@ use crate::providers::{ArchiveKind, RemoteVersion, ToolId, ToolProvider};
 use async_trait::async_trait;
 use reqwest::Client;
 
-/// Nginx does not publish official prebuilt macOS tarballs; ManageApps discovers
+/// Nginx does not publish official prebuilt macOS tarballs; RunDock discovers
 /// existing Homebrew Nginx installations and provides isolated local service control.
 pub struct NginxProvider;
 

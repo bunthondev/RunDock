@@ -52,7 +52,7 @@ fn resolve_data_dir(paths: &AppPaths, version: &str) -> (PathBuf, String) {
     {
         return (pg_app_dir, "Postgres.app".to_string());
     }
-    (paths.postgres_data_dir(version), "ManageApps".to_string())
+    (paths.postgres_data_dir(version), "RunDock".to_string())
 }
 
 fn read_port_from_postmaster_opts(data_dir: &PathBuf) -> Option<u16> {

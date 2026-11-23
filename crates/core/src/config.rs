@@ -8,13 +8,13 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub const PROJECT_CONFIG_FILE: &str = ".manage-apps.toml";
+pub const PROJECT_CONFIG_FILE: &str = ".rundock.toml";
 
 fn default_true() -> bool {
     true
 }
 
-/// Global configuration stored at `~/.manage-apps/config.toml`.
+/// Global configuration stored at `~/.rundock/config.toml`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GlobalConfig {
     /// Active global version per tool (`node = "22.14.0"`).
@@ -50,7 +50,7 @@ impl Default for GlobalConfig {
     }
 }
 
-/// Portable JSON snapshot for exporting / importing ManageApps setup across machines.
+/// Portable JSON snapshot for exporting / importing RunDock setup across machines.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SetupSnapshot {
     pub schema_version: u32,
@@ -129,7 +129,7 @@ impl GlobalConfig {
     }
 }
 
-/// Native per-project config file `.manage-apps.toml`.
+/// Native per-project config file `.rundock.toml`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ProjectConfig {
     #[serde(default)]
@@ -168,13 +168,13 @@ pub struct ResolvedSource {
     pub path: Option<String>,
 }
 
-/// Walks up from `start_dir` looking for `.manage-apps.toml`, `.tool-versions`,
+/// Walks up from `start_dir` looking for `.rundock.toml`, `.tool-versions`,
 /// and standard ecosystem version files (`.nvmrc`, `.node-version`, `.python-version`,
 /// `.php-version`, `package.json` `packageManager`).
 pub fn resolve_project_version(start_dir: &Path, tool: ToolId) -> Option<ResolvedSource> {
     let mut current = Some(start_dir);
     while let Some(dir) = current {
-        // 1. Native `.manage-apps.toml`
+        // 1. Native `.rundock.toml`
         let native = dir.join(PROJECT_CONFIG_FILE);
         if native.is_file()
             && let Ok(raw) = fs::read_to_string(&native)
@@ -212,7 +212,7 @@ pub fn resolve_project_version(start_dir: &Path, tool: ToolId) -> Option<Resolve
     None
 }
 
-/// Reads all configured tool pins in a single directory (combining `.manage-apps.toml`,
+/// Reads all configured tool pins in a single directory (combining `.rundock.toml`,
 /// `.tool-versions`, and ecosystem files in priority order).
 pub fn inspect_directory_pins(dir: &Path) -> BTreeMap<ToolId, ResolvedSource> {
     let mut result = BTreeMap::new();
@@ -409,13 +409,13 @@ mod tests {
         assert_eq!(pnpm.version, "10.6.0");
         assert_eq!(pnpm.source, "package.json");
 
-        // Native `.manage-apps.toml` overrides `.nvmrc`
+        // Native `.rundock.toml` overrides `.nvmrc`
         let mut cfg = ProjectConfig::default();
         cfg.tools.insert(ToolId::Node, "20.18.0".into());
         cfg.save_to_dir(&child).unwrap();
 
         let overridden = resolve_project_version(&child, ToolId::Node).unwrap();
         assert_eq!(overridden.version, "20.18.0");
-        assert_eq!(overridden.source, ".manage-apps.toml");
+        assert_eq!(overridden.source, ".rundock.toml");
     }
 }

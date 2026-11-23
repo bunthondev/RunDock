@@ -100,7 +100,7 @@ export function ProjectsPage({
         delete next[project.path];
         return next;
       });
-      onNotify(`Saved ${project.name}/.manage-apps.toml`, "success");
+      onNotify(`Saved ${project.name}/.rundock.toml`, "success");
       await onChanged();
     } catch (err) {
       onNotify(`Save failed: ${String(err)}`, "error");
@@ -125,7 +125,7 @@ export function ProjectsPage({
         <div>
           <h1 className="page-title">Projects</h1>
           <p className="page-subtitle">
-            Pin runtime versions per project via <span className="mono">.manage-apps.toml</span>.
+            Pin runtime versions per project via <span className="mono">.rundock.toml</span>.
             Shims also auto-detect <span className="mono">.nvmrc</span>,{" "}
             <span className="mono">.tool-versions</span>,{" "}
             <span className="mono">.python-version</span>,{" "}
@@ -158,7 +158,7 @@ export function ProjectsPage({
       {projects.length === 0 ? (
         <div className="card empty-state">
           No projects registered yet. Add a project folder above or run{" "}
-          <span className="mono">manage-apps use node 22 --local</span> in any terminal directory.
+          <span className="mono">rundock use node 22 --local</span> in any terminal directory.
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -180,7 +180,7 @@ export function ProjectsPage({
                       onClick={() => handleSave(project)}
                     >
                       <Save size={13} />
-                      Save .manage-apps.toml
+                      Save .rundock.toml
                     </button>
                     <button
                       className="btn btn-danger btn-sm"

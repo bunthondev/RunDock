@@ -79,7 +79,7 @@ export type InstallSource =
   | "system";
 
 export const SOURCE_LABEL: Record<InstallSource, string> = {
-  managed: "ManageApps",
+  managed: "RunDock",
   homebrew: "Homebrew",
   nvm: "NVM",
   proto: "Proto",

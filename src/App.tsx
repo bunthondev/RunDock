@@ -50,7 +50,7 @@ export default function App() {
       setProjects(proj);
       setDoctor(doc);
     } catch (err) {
-      notify(`Failed to load ManageApps state: ${String(err)}`, "error");
+      notify(`Failed to load RunDock state: ${String(err)}`, "error");
     } finally {
       setLoading(false);
     }

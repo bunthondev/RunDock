@@ -139,13 +139,13 @@ pub fn resolve_command_fast(
     })
 }
 
-/// Rebuilds `~/.manage-apps/active/<tool>` symlinks (pointing directly to the active
-/// version's `bin_dir`) and all shims in `~/.manage-apps/shims/`.
+/// Rebuilds `~/.rundock/active/<tool>` symlinks (pointing directly to the active
+/// version's `bin_dir`) and all shims in `~/.rundock/shims/`.
 pub fn rebuild_all_shims(paths: &AppPaths, config: &GlobalConfig) -> Result<Vec<String>> {
     paths.ensure_layout()?;
 
     // 1. Update active symlinks for global defaults (falling back to detected system active
-    //    so adding `~/.manage-apps/shims` to PATH never breaks existing Homebrew/NVM setups)
+    //    so adding `~/.rundock/shims` to PATH never breaks existing Homebrew/NVM setups)
     for tool in ToolId::all() {
         let link_path = paths.active_tool_link(*tool);
         remove_link_or_file(&link_path)?;
@@ -188,7 +188,7 @@ pub fn rebuild_all_shims(paths: &AppPaths, config: &GlobalConfig) -> Result<Vec<
     }
 
     // 4. Write fast dual-mode shims (uses CLI binary for per-project resolution when available,
-    //    and falls back directly to `~/.manage-apps/active/<tool>/bin/<bin>` otherwise).
+    //    and falls back directly to `~/.rundock/active/<tool>/bin/<bin>` otherwise).
     let mut created = Vec::new();
     for (bin_name, tool) in &binaries {
         write_shim(paths, bin_name, *tool)?;
@@ -225,18 +225,18 @@ fi
 
     let script = format!(
         r#"#!/bin/sh
-# Auto-generated shim by manage-apps. Do not edit manually.
-MANAGE_APPS_ROOT="${{MANAGE_APPS_HOME:-{root}}}"
-if [ -x "$MANAGE_APPS_ROOT/bin/manage-apps" ]; then
-  exec "$MANAGE_APPS_ROOT/bin/manage-apps" __shim "{bin_name}" "$@"
+# Auto-generated shim by rundock. Do not edit manually.
+RUNDOCK_ROOT="${{RUNDOCK_HOME:-{root}}}"
+if [ -x "$RUNDOCK_ROOT/bin/rundock" ]; then
+  exec "$RUNDOCK_ROOT/bin/rundock" __shim "{bin_name}" "$@"
 fi
-ACTIVE_BIN="$MANAGE_APPS_ROOT/active/{tool_str}"
+ACTIVE_BIN="$RUNDOCK_ROOT/active/{tool_str}"
 if [ -x "$ACTIVE_BIN/{bin_name}" ]; then
   export PATH="$ACTIVE_BIN:$PATH"
   exec "$ACTIVE_BIN/{bin_name}" "$@"
 fi
-{fallback_extra}echo "manage-apps: no active version for {tool_str} (command '{bin_name}')." >&2
-echo "Run 'manage-apps use {tool_str} <version>' or select one in the ManageApps app." >&2
+{fallback_extra}echo "rundock: no active version for {tool_str} (command '{bin_name}')." >&2
+echo "Run 'rundock use {tool_str} <version>' or select one in the RunDock app." >&2
 exit 127
 "#
     );
@@ -257,7 +257,7 @@ fn write_shim(paths: &AppPaths, bin_name: &str, tool: ToolId) -> Result<()> {
     let root = paths.root().to_string_lossy();
     let tool_str = tool.as_str();
     let script = format!(
-        "@echo off\r\n\"{root}\\bin\\manage-apps.exe\" __shim \"{bin_name}\" %*\r\n"
+        "@echo off\r\n\"{root}\\bin\\rundock.exe\" __shim \"{bin_name}\" %*\r\n"
     );
     let _ = tool_str;
     fs::write(&shim_path, script)?;
@@ -291,7 +291,7 @@ fn create_dir_symlink(target: &Path, link: &Path) -> Result<()> {
     })
 }
 
-/// Copies the `manage-apps` CLI executable into `~/.manage-apps/bin/manage-apps`.
+/// Copies the `rundock` CLI executable into `~/.rundock/bin/rundock`.
 pub fn install_cli_binary(paths: &AppPaths, source_binary: &Path) -> Result<PathBuf> {
     paths.ensure_layout()?;
     let dest = paths.cli_binary();
@@ -321,21 +321,21 @@ pub fn shell_init_snippets(paths: &AppPaths) -> Vec<ShellSnippet> {
             shell: "zsh".into(),
             rc_file: "~/.zshrc".into(),
             snippet: format!(
-                "# ManageApps\nexport PATH=\"{shims}:{bin}:$PATH\""
+                "# RunDock\nexport PATH=\"{shims}:{bin}:$PATH\""
             ),
         },
         ShellSnippet {
             shell: "bash".into(),
             rc_file: "~/.bashrc".into(),
             snippet: format!(
-                "# ManageApps\nexport PATH=\"{shims}:{bin}:$PATH\""
+                "# RunDock\nexport PATH=\"{shims}:{bin}:$PATH\""
             ),
         },
         ShellSnippet {
             shell: "fish".into(),
             rc_file: "~/.config/fish/config.fish".into(),
             snippet: format!(
-                "# ManageApps\nfish_add_path -p \"{shims}\" \"{bin}\""
+                "# RunDock\nfish_add_path -p \"{shims}\" \"{bin}\""
             ),
         },
     ]
@@ -350,7 +350,7 @@ pub fn is_shims_on_path(paths: &AppPaths) -> bool {
 }
 
 /// Inspects standard shell rc files (`~/.zshrc`, `~/.zprofile`, `~/.bashrc`,
-/// `~/.bash_profile`, `~/.config/fish/config.fish`) to see if ManageApps shims
+/// `~/.bash_profile`, `~/.config/fish/config.fish`) to see if RunDock shims
 /// are already configured — useful when the desktop GUI was launched without
 /// inheriting interactive shell `PATH`.
 pub fn detect_configured_shell_files(paths: &AppPaths) -> Vec<String> {
@@ -372,9 +372,9 @@ pub fn detect_configured_shell_files(paths: &AppPaths) -> Vec<String> {
     let mut configured = Vec::new();
     for (display, path) in candidates {
         if let Ok(content) = fs::read_to_string(&path)
-            && (content.contains("# >>> manage-apps initialize >>>")
+            && (content.contains("# >>> rundock initialize >>>")
                 || content.contains(&shims_str)
-                || content.contains(".manage-apps/shims"))
+                || content.contains(".rundock/shims"))
         {
             configured.push(display.to_string());
         }
@@ -387,8 +387,8 @@ pub fn configure_zshrc(paths: &AppPaths) -> Result<PathBuf> {
     let home = dirs::home_dir()
         .ok_or_else(|| Error::Other("could not determine home directory".into()))?;
     let zshrc = home.join(".zshrc");
-    let marker = "# >>> manage-apps initialize >>>";
-    let end_marker = "# <<< manage-apps initialize <<<";
+    let marker = "# >>> rundock initialize >>>";
+    let end_marker = "# <<< rundock initialize <<<";
 
     let shims_path = paths.shims_dir();
     let bin_path = paths.bin_dir();
@@ -411,8 +411,26 @@ pub fn configure_zshrc(paths: &AppPaths) -> Result<PathBuf> {
         return Ok(zshrc);
     }
 
-    let mut updated = existing;
-    updated.push_str(&block);
+    // Migrate legacy ManageApps init block cleanly if present
+    let legacy_start = "# >>> manage-apps initialize >>>";
+    let legacy_end = "# <<< manage-apps initialize <<<";
+    let updated = if let (Some(s), Some(e)) = (existing.find(legacy_start), existing.find(legacy_end))
+        && e > s
+    {
+        let mut out = String::new();
+        out.push_str(existing[..s].trim_end());
+        out.push_str(&block);
+        let after = &existing[e + legacy_end.len()..];
+        if !after.trim().is_empty() {
+            out.push_str(after);
+        }
+        out
+    } else {
+        let mut out = existing;
+        out.push_str(&block);
+        out
+    };
+
     fs::write(&zshrc, updated).map_err(|source| Error::IoPath {
         path: zshrc.clone(),
         source,

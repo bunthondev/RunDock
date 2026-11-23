@@ -38,8 +38,8 @@ export function SettingsPage({ doctor, onChanged, onNotify }: SettingsPageProps)
       setKeepInTray(saved);
       onNotify(
         saved
-          ? "Closing the window will keep ManageApps in the menu bar"
-          : "Closing the window will quit ManageApps",
+          ? "Closing the window will keep RunDock in the menu bar"
+          : "Closing the window will quit RunDock",
         "success"
       );
     } catch (err) {
@@ -105,7 +105,7 @@ export function SettingsPage({ doctor, onChanged, onNotify }: SettingsPageProps)
   const handleImportSetup = async () => {
     const trimmed = snapshotJson.trim();
     if (!trimmed) {
-      onNotify("Paste an exported ManageApps JSON snapshot first", "error");
+      onNotify("Paste an exported RunDock JSON snapshot first", "error");
       return;
     }
     setBusy(true);
@@ -129,7 +129,7 @@ export function SettingsPage({ doctor, onChanged, onNotify }: SettingsPageProps)
         <div>
           <h1 className="page-title">Shell & Setup</h1>
           <p className="page-subtitle">
-            Configure PATH shims and the companion <span className="mono">manage-apps</span> CLI.
+            Configure PATH shims and the companion <span className="mono">rundock</span> CLI.
           </p>
         </div>
         <div className="version-actions">
@@ -217,7 +217,7 @@ export function SettingsPage({ doctor, onChanged, onNotify }: SettingsPageProps)
             <div style={{ fontWeight: 550 }}>Keep running in menu bar when closing window</div>
             <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 2 }}>
               Quick-switch Node, pnpm, Python, PHP, and PostgreSQL versions or start/stop
-              PostgreSQL clusters directly from the macOS menu bar. Use &ldquo;Quit ManageApps&rdquo;
+              PostgreSQL clusters directly from the macOS menu bar. Use &ldquo;Quit RunDock&rdquo;
               in the menu bar to exit completely.
             </div>
           </div>
@@ -289,8 +289,8 @@ export function SettingsPage({ doctor, onChanged, onNotify }: SettingsPageProps)
         </div>
         <p style={{ fontSize: 12.5, color: "var(--text-secondary)", marginBottom: 10 }}>
           Sync your global runtime defaults, service ports, and registered projects across Macs
-          (also available via <span className="mono">manage-apps export</span> /{" "}
-          <span className="mono">manage-apps import</span>).
+          (also available via <span className="mono">rundock export</span> /{" "}
+          <span className="mono">rundock import</span>).
         </p>
         <textarea
           className="textarea"
@@ -305,20 +305,20 @@ export function SettingsPage({ doctor, onChanged, onNotify }: SettingsPageProps)
           <h2 className="section-title">CLI Quick Reference</h2>
         </div>
         <pre className="code-block">{`# Install runtimes, package managers & services
-manage-apps install node 22
-manage-apps install go latest
-manage-apps install bun latest
-manage-apps install caddy latest
-manage-apps install mailpit latest
+rundock install node 22
+rundock install go latest
+rundock install bun latest
+rundock install caddy latest
+rundock install mailpit latest
 
 # Switch global or project-local versions
-manage-apps use php 8.4 --local
-manage-apps tips python
+rundock use php 8.4 --local
+rundock tips python
 
 # Manage local services & inspect listening ports
-manage-apps pg start 17
-manage-apps service start mailpit latest
-manage-apps ports`}</pre>
+rundock pg start 17
+rundock service start mailpit latest
+rundock ports`}</pre>
       </div>
     </>
   );

@@ -1,5 +1,5 @@
 use crate::AppState;
-use manage_apps_core::{ToolId, ToolManager, ToolOverview};
+use rundock_core::{ToolId, ToolManager, ToolOverview};
 use serde::Serialize;
 use std::str::FromStr;
 use std::sync::Arc;
@@ -8,7 +8,7 @@ use tauri::menu::{CheckMenuItemBuilder, Menu, MenuBuilder, MenuItemBuilder, Subm
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Emitter, Manager, Wry};
 
-pub const TRAY_ID: &str = "manage-apps-tray";
+pub const TRAY_ID: &str = "rundock-tray";
 
 #[derive(Debug, Clone, Serialize)]
 pub struct TrayNotification {
@@ -209,7 +209,7 @@ fn build_tray_menu(
 
     let mut menu_builder = MenuBuilder::new(app);
 
-    let open_item = MenuItemBuilder::with_id(TrayAction::OpenApp.to_menu_id(), "Open ManageApps")
+    let open_item = MenuItemBuilder::with_id(TrayAction::OpenApp.to_menu_id(), "Open RunDock")
         .build(app)?;
     let ports_item =
         MenuItemBuilder::with_id(TrayAction::OpenPorts.to_menu_id(), "Port & Process Monitor...")
@@ -331,7 +331,7 @@ fn build_tray_menu(
         MenuItemBuilder::with_id(TrayAction::RebuildShims.to_menu_id(), "Rebuild Shims")
             .build(app)?;
     let quit_item =
-        MenuItemBuilder::with_id(TrayAction::Quit.to_menu_id(), "Quit ManageApps").build(app)?;
+        MenuItemBuilder::with_id(TrayAction::Quit.to_menu_id(), "Quit RunDock").build(app)?;
 
     let menu = menu_builder
         .separator()
@@ -342,11 +342,11 @@ fn build_tray_menu(
         .build()?;
 
     let tooltip = if running_services > 0 {
-        format!("ManageApps — {running_services} service(s) running, {active_count} active")
+        format!("RunDock — {running_services} service(s) running, {active_count} active")
     } else if active_count > 0 {
-        format!("ManageApps — {active_count} tools active")
+        format!("RunDock — {active_count} tools active")
     } else {
-        "ManageApps".to_string()
+        "RunDock".to_string()
     };
 
     Ok((menu, tooltip))

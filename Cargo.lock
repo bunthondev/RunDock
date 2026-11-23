@@ -2105,50 +2105,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 
 [[package]]
-name = "manage-apps-cli"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "clap",
- "manage-apps-core",
- "tokio",
-]
-
-[[package]]
-name = "manage-apps-core"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "chrono",
- "dirs 6.0.0",
- "flate2",
- "futures-util",
- "reqwest 0.12.28",
- "semver",
- "serde",
- "serde_json",
- "tar",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "toml 0.8.23",
- "zip",
-]
-
-[[package]]
-name = "manage-apps-desktop"
-version = "0.1.0"
-dependencies = [
- "manage-apps-core",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tokio",
-]
-
-[[package]]
 name = "markup5ever"
 version = "0.39.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3147,6 +3103,50 @@ dependencies = [
  "libc",
  "untrusted",
  "windows-sys 0.52.0",
+]
+
+[[package]]
+name = "rundock-cli"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "rundock-core",
+ "tokio",
+]
+
+[[package]]
+name = "rundock-core"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "dirs 6.0.0",
+ "flate2",
+ "futures-util",
+ "reqwest 0.12.28",
+ "semver",
+ "serde",
+ "serde_json",
+ "tar",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "toml 0.8.23",
+ "zip",
+]
+
+[[package]]
+name = "rundock-desktop"
+version = "0.1.0"
+dependencies = [
+ "rundock-core",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tokio",
 ]
 
 [[package]]

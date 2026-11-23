@@ -68,7 +68,7 @@ export function OverviewPage({
           <h1 className="page-title">Overview</h1>
           <p className="page-subtitle">
             Unified runtimes, package managers, shims, and local services in{" "}
-            <span className="mono">{doctor?.home_dir ?? "~/.manage-apps"}</span>
+            <span className="mono">{doctor?.home_dir ?? "~/.rundock"}</span>
           </p>
         </div>
         <button className="btn" onClick={onRefresh} disabled={loading}>
@@ -87,8 +87,8 @@ export function OverviewPage({
                 <div style={{ fontWeight: 600 }}>Finish shell integration</div>
                 <div style={{ fontSize: 12.5, color: "var(--text-secondary)" }}>
                   {!doctor.shims_on_path && !doctor.shell_rc_configured
-                    ? "Add ~/.manage-apps/shims to your PATH so terminal commands switch automatically."
-                    : "Install the CLI binary into ~/.manage-apps/bin for instant per-project auto-switching."}
+                    ? "Add ~/.rundock/shims to your PATH so terminal commands switch automatically."
+                    : "Install the CLI binary into ~/.rundock/bin for instant per-project auto-switching."}
                 </div>
               </div>
             </div>
@@ -128,7 +128,7 @@ export function OverviewPage({
         >
           <div className="stat-label">Pinned Projects</div>
           <div className="stat-value">{projects.length}</div>
-          <div className="stat-meta">Auto-switched via .manage-apps.toml</div>
+          <div className="stat-meta">Auto-switched via .rundock.toml</div>
         </div>
         <div
           className="card card-clickable"

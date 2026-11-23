@@ -1002,10 +1002,10 @@ export function ToolPage({
               </div>
               <p style={{ color: "var(--text-secondary)", fontSize: 13 }}>
                 {overview.metadata.name} does not publish official prebuilt macOS
-                tarballs, so ManageApps discovers your Homebrew{" "}
+                tarballs, so RunDock discovers your Homebrew{" "}
                 <span className="mono">nginx</span> installation automatically
                 and runs isolated per-version instances inside{" "}
-                <span className="mono">~/.manage-apps/data/nginx/</span> without
+                <span className="mono">~/.rundock/data/nginx/</span> without
                 modifying system configs or requiring <span className="mono">sudo</span>.
               </p>
             </div>

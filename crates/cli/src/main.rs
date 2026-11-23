@@ -1,6 +1,6 @@
 use anyhow::{Result, bail};
 use clap::{Parser, Subcommand};
-use manage_apps_core::{AppPaths, ToolId, ToolManager, shims};
+use rundock_core::{AppPaths, ToolId, ToolManager, shims};
 use std::env;
 use std::ffi::OsString;
 use std::io::{self, Write};
@@ -8,7 +8,7 @@ use std::process::{Command, ExitCode};
 
 #[derive(Parser)]
 #[command(
-    name = "manage-apps",
+    name = "rundock",
     version,
     about = "Self-contained version & service manager for Node.js, pnpm, Python, PHP, and PostgreSQL"
 )]
@@ -19,7 +19,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Install a tool version (e.g. `manage-apps install node 22`, `manage-apps install php latest`)
+    /// Install a tool version (e.g. `rundock install node 22`, `rundock install php latest`)
     Install {
         tool: ToolId,
         #[arg(default_value = "latest")]
@@ -45,7 +45,7 @@ enum Commands {
     Use {
         tool: ToolId,
         version: String,
-        /// Pin version in `.manage-apps.toml` in the current directory
+        /// Pin version in `.rundock.toml` in the current directory
         #[arg(long, short = 'l')]
         local: bool,
     },
@@ -53,17 +53,17 @@ enum Commands {
     Current,
     /// Print the resolved executable path for a shimmed binary
     Which { binary: String },
-    /// Install the CLI into ~/.manage-apps/bin, rebuild shims, and optionally update ~/.zshrc
+    /// Install the CLI into ~/.rundock/bin, rebuild shims, and optionally update ~/.zshrc
     Setup {
         /// Automatically append PATH configuration to ~/.zshrc
         #[arg(long)]
         shell: bool,
     },
-    /// Rebuild all command shims in ~/.manage-apps/shims
+    /// Rebuild all command shims in ~/.rundock/shims
     Reshim,
     /// Check environment, PATH, CLI, and shims health
     Doctor,
-    /// Show curated tips & tricks cheatsheet for a tool (e.g. `manage-apps tips python`)
+    /// Show curated tips & tricks cheatsheet for a tool (e.g. `rundock tips python`)
     Tips { tool: ToolId },
     /// Inspect listening TCP ports or stop a process by PID
     Ports {
@@ -74,13 +74,13 @@ enum Commands {
         #[arg(long)]
         force: bool,
     },
-    /// Export ManageApps setup (defaults, service ports, projects) as JSON
+    /// Export RunDock setup (defaults, service ports, projects) as JSON
     Export {
         /// Optional file path to write JSON (defaults to stdout)
         #[arg(short, long)]
         output: Option<std::path::PathBuf>,
     },
-    /// Import a previously exported ManageApps JSON setup snapshot
+    /// Import a previously exported RunDock JSON setup snapshot
     Import {
         /// Path to exported JSON snapshot file
         file: std::path::PathBuf,
@@ -99,7 +99,7 @@ enum Commands {
 
 #[derive(Subcommand)]
 enum ServiceCommands {
-    /// Start a local service (e.g. `manage-apps service start mailpit latest`)
+    /// Start a local service (e.g. `rundock service start mailpit latest`)
     Start {
         tool: ToolId,
         #[arg(default_value = "latest")]
@@ -174,7 +174,7 @@ fn main() -> ExitCode {
     {
         Ok(rt) => rt,
         Err(err) => {
-            eprintln!("manage-apps: failed to initialize runtime: {err}");
+            eprintln!("rundock: failed to initialize runtime: {err}");
             return ExitCode::FAILURE;
         }
     };
@@ -192,7 +192,7 @@ fn run_shim_fast(bin_name: &str, args: &[OsString]) -> ExitCode {
     let paths = match AppPaths::detect() {
         Ok(p) => p,
         Err(e) => {
-            eprintln!("manage-apps: {e}");
+            eprintln!("rundock: {e}");
             return ExitCode::from(127);
         }
     };
@@ -200,7 +200,7 @@ fn run_shim_fast(bin_name: &str, args: &[OsString]) -> ExitCode {
     let resolved = match shims::resolve_command_fast(&paths, bin_name, &cwd) {
         Ok(cmd) => cmd,
         Err(e) => {
-            eprintln!("manage-apps: {e}");
+            eprintln!("rundock: {e}");
             return ExitCode::from(127);
         }
     };
@@ -220,7 +220,7 @@ fn run_shim_fast(bin_name: &str, args: &[OsString]) -> ExitCode {
         use std::os::unix::process::CommandExt;
         let err = cmd.exec();
         eprintln!(
-            "manage-apps: failed to exec '{}': {err}",
+            "rundock: failed to exec '{}': {err}",
             resolved.program.display()
         );
         ExitCode::from(126)
@@ -232,7 +232,7 @@ fn run_shim_fast(bin_name: &str, args: &[OsString]) -> ExitCode {
             Ok(status) => ExitCode::from(status.code().unwrap_or(1) as u8),
             Err(err) => {
                 eprintln!(
-                    "manage-apps: failed to launch '{}': {err}",
+                    "rundock: failed to launch '{}': {err}",
                     resolved.program.display()
                 );
                 ExitCode::from(126)
@@ -437,9 +437,9 @@ async fn run_cli() -> Result<()> {
                     report.configured_shell_files.join(", ")
                 )
             } else {
-                "NO (run `manage-apps setup --shell`)".to_string()
+                "NO (run `rundock setup --shell`)".to_string()
             };
-            println!("ManageApps Doctor");
+            println!("RunDock Doctor");
             println!("  Platform      : {}", report.platform);
             println!("  Home dir      : {}", report.home_dir);
             println!("  Shims dir     : {}", report.shims_dir);
@@ -501,7 +501,7 @@ async fn run_cli() -> Result<()> {
             let json = manager.export_setup_json()?;
             if let Some(path) = output {
                 std::fs::write(&path, &json)?;
-                println!("Exported ManageApps setup to {}", path.display());
+                println!("Exported RunDock setup to {}", path.display());
             } else {
                 println!("{json}");
             }

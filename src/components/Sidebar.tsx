@@ -80,7 +80,7 @@ export function Sidebar({ route, onSelect, overviews, doctor }: SidebarProps) {
           <Layers size={16} />
         </div>
         <div>
-          <div className="brand-title">ManageApps</div>
+          <div className="brand-title">RunDock</div>
           <div className="brand-sub">{doctor?.platform ?? "Rust Engine"}</div>
         </div>
       </div>

@@ -176,19 +176,19 @@ impl ToolId {
 
     pub fn version_files(self) -> &'static [&'static str] {
         match self {
-            ToolId::Node => &[".manage-apps.toml", ".tool-versions", ".node-version", ".nvmrc"],
-            ToolId::Python => &[".manage-apps.toml", ".tool-versions", ".python-version"],
-            ToolId::Php => &[".manage-apps.toml", ".tool-versions", ".php-version"],
-            ToolId::Go => &[".manage-apps.toml", ".tool-versions", ".go-version", "go.mod"],
-            ToolId::Bun => &[".manage-apps.toml", ".tool-versions", ".bun-version"],
-            ToolId::Deno => &[".manage-apps.toml", ".tool-versions", ".deno-version"],
-            ToolId::Java => &[".manage-apps.toml", ".tool-versions", ".java-version"],
-            ToolId::Pnpm => &[".manage-apps.toml", ".tool-versions", "package.json"],
-            ToolId::Yarn => &[".manage-apps.toml", ".tool-versions", "package.json"],
-            ToolId::Composer => &[".manage-apps.toml", ".tool-versions"],
-            ToolId::Uv => &[".manage-apps.toml", ".tool-versions"],
+            ToolId::Node => &[".rundock.toml", ".tool-versions", ".node-version", ".nvmrc"],
+            ToolId::Python => &[".rundock.toml", ".tool-versions", ".python-version"],
+            ToolId::Php => &[".rundock.toml", ".tool-versions", ".php-version"],
+            ToolId::Go => &[".rundock.toml", ".tool-versions", ".go-version", "go.mod"],
+            ToolId::Bun => &[".rundock.toml", ".tool-versions", ".bun-version"],
+            ToolId::Deno => &[".rundock.toml", ".tool-versions", ".deno-version"],
+            ToolId::Java => &[".rundock.toml", ".tool-versions", ".java-version"],
+            ToolId::Pnpm => &[".rundock.toml", ".tool-versions", "package.json"],
+            ToolId::Yarn => &[".rundock.toml", ".tool-versions", "package.json"],
+            ToolId::Composer => &[".rundock.toml", ".tool-versions"],
+            ToolId::Uv => &[".rundock.toml", ".tool-versions"],
             ToolId::Postgres | ToolId::Caddy | ToolId::Mailpit | ToolId::Nginx => {
-                &[".manage-apps.toml", ".tool-versions"]
+                &[".rundock.toml", ".tool-versions"]
             }
         }
     }

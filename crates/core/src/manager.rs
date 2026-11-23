@@ -157,11 +157,11 @@ impl ToolManager {
         let default_ver = config.default_version(tool).map(String::from);
         let discovered = crate::discovery::discover_all_installed(&self.paths, tool);
 
-        // Effective active version: ManageApps global default first, else detected live system active
+        // Effective active version: RunDock global default first, else detected live system active
         let (active_version, active_source) = if let Some(ref gv) = default_ver {
             let exists = discovered.iter().any(|d| d.version == *gv);
             if exists {
-                (Some(gv.clone()), Some("ManageApps".to_string()))
+                (Some(gv.clone()), Some("RunDock".to_string()))
             } else {
                 (None, None)
             }
@@ -433,14 +433,14 @@ impl ToolManager {
             crate::discovery::InstallSource::Managed => {
                 let warn = if tool == ToolId::Postgres {
                     Some(
-                        "The PostgreSQL server will be stopped. Your data directory under ~/.manage-apps/data/postgres is kept unless deleted separately."
+                        "The PostgreSQL server will be stopped. Your data directory under ~/.rundock/data/postgres is kept unless deleted separately."
                             .to_string(),
                     )
                 } else {
                     None
                 };
                 (
-                    format!("Delete ManageApps installation at {}", found.root_path.display()),
+                    format!("Delete RunDock installation at {}", found.root_path.display()),
                     warn,
                 )
             }
@@ -616,7 +616,7 @@ impl ToolManager {
                 }
             }
             crate::discovery::InstallSource::PostgresApp => {
-                // Remove Postgres.app cluster data dir (`var-<ver>`) and ManageApps data dir if present
+                // Remove Postgres.app cluster data dir (`var-<ver>`) and RunDock data dir if present
                 if let Some(home) = dirs::home_dir() {
                     let var_dir = home
                         .join("Library/Application Support/Postgres")
