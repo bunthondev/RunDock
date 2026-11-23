@@ -19,8 +19,21 @@ interface ToastState {
   type: "success" | "error";
 }
 
+function initialRouteFromUrl(): NavRoute {
+  if (typeof window === "undefined") return { kind: "overview" };
+  const params = new URLSearchParams(window.location.search);
+  const view = params.get("view");
+  if (view === "ports") return { kind: "ports" };
+  if (view === "projects") return { kind: "projects" };
+  if (view === "settings") return { kind: "settings" };
+  if (view === "postgres") return { kind: "tool", tool: "postgres" };
+  if (view === "tips" || view === "python") return { kind: "tool", tool: "python" };
+  if (view === "php") return { kind: "tool", tool: "php" };
+  return { kind: "overview" };
+}
+
 export default function App() {
-  const [route, setRoute] = useState<NavRoute>({ kind: "overview" });
+  const [route, setRoute] = useState<NavRoute>(initialRouteFromUrl);
   const [overviews, setOverviews] = useState<ToolOverview[]>([]);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [doctor, setDoctor] = useState<DoctorReport | null>(null);

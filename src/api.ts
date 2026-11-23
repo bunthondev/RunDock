@@ -1,6 +1,14 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
+import {
+  DEMO_DOCTOR,
+  DEMO_OVERVIEWS,
+  DEMO_PORTS,
+  DEMO_PROJECTS,
+  DEMO_REMOTE,
+  isDemoMode,
+} from "./demo";
 import type {
   ActiveToolStatus,
   DoctorReport,
@@ -18,13 +26,18 @@ import type {
 } from "./types";
 
 export const api = {
-  getOverview: () => invoke<ToolOverview[]>("get_overview"),
+  getOverview: () =>
+    isDemoMode()
+      ? Promise.resolve(DEMO_OVERVIEWS)
+      : invoke<ToolOverview[]>("get_overview"),
 
   getRemoteVersions: (tool: ToolId, forceRefresh = false) =>
-    invoke<RemoteVersion[]>("get_remote_versions", {
-      tool,
-      forceRefresh,
-    }),
+    isDemoMode()
+      ? Promise.resolve(DEMO_REMOTE[tool] ?? [])
+      : invoke<RemoteVersion[]>("get_remote_versions", {
+          tool,
+          forceRefresh,
+        }),
 
   installVersion: (tool: ToolId, version: string) =>
     invoke<InstalledVersion>("install_version", { tool, version }),
@@ -41,7 +54,10 @@ export const api = {
   getCurrentStatus: (cwd?: string) =>
     invoke<ActiveToolStatus[]>("get_current_status", { cwd: cwd ?? null }),
 
-  listProjects: () => invoke<ProjectSummary[]>("list_projects"),
+  listProjects: () =>
+    isDemoMode()
+      ? Promise.resolve(DEMO_PROJECTS)
+      : invoke<ProjectSummary[]>("list_projects"),
 
   addProject: (path: string) => invoke<ProjectSummary>("add_project", { path }),
 
@@ -50,7 +66,10 @@ export const api = {
   saveProjectTools: (path: string, tools: Partial<Record<ToolId, string>>) =>
     invoke<ProjectSummary>("save_project_tools", { path, tools }),
 
-  getDoctor: () => invoke<DoctorReport>("get_doctor"),
+  getDoctor: () =>
+    isDemoMode()
+      ? Promise.resolve(DEMO_DOCTOR)
+      : invoke<DoctorReport>("get_doctor"),
 
   rebuildShims: () => invoke<string[]>("rebuild_shims"),
 
@@ -103,7 +122,10 @@ export const api = {
   serviceLogs: (tool: ToolId, version: string, lines = 120) =>
     invoke<string>("service_logs", { tool, version, lines }),
 
-  listListeningPorts: () => invoke<ListeningPort[]>("list_listening_ports"),
+  listListeningPorts: () =>
+    isDemoMode()
+      ? Promise.resolve(DEMO_PORTS)
+      : invoke<ListeningPort[]>("list_listening_ports"),
 
   killPortProcess: (pid: number, force = false) =>
     invoke<void>("kill_port_process", { pid, force }),

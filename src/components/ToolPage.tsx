@@ -67,7 +67,15 @@ export function ToolPage({
   const [remote, setRemote] = useState<RemoteVersion[]>([]);
   const [loadingRemote, setLoadingRemote] = useState(false);
   const [busyVersion, setBusyVersion] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"versions" | "tips">("versions");
+  const [activeTab, setActiveTab] = useState<"versions" | "tips">(() => {
+    if (
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("view") === "tips"
+    ) {
+      return "tips";
+    }
+    return "versions";
+  });
   const [search, setSearch] = useState("");
   const [ltsOnly, setLtsOnly] = useState(false);
   const [portDrafts, setPortDrafts] = useState<Record<string, string>>({});
@@ -120,7 +128,10 @@ export function ToolPage({
   };
 
   useEffect(() => {
-    setActiveTab("versions");
+    const forceTips =
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("view") === "tips";
+    setActiveTab(forceTips ? "tips" : "versions");
     setSearch("");
     setLtsOnly(false);
     void loadRemote(false);

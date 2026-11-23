@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RunDock — Rust Runtime, Version & Local Service Manager for macOS</title>
+    <meta
+      name="description"
+      content="Fast Rust + Tauri v2 desktop app, macOS menu bar switcher, CLI, and PATH shim manager for Node.js, Python, PHP, Go, Bun, Deno, Java, pnpm, Yarn, Composer, uv, PostgreSQL, Caddy, Mailpit, and Nginx."
+    />
+    <link rel="icon" type="image/png" href="./icon.png" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="navbar">
+      <div class="container nav-inner">
+        <a href="#" class="brand">
+          <img src="./icon.png" alt="RunDock" class="brand-icon" />
+          <span>RunDock</span>
+        </a>
+        <nav class="nav-links">
+          <a href="#features">Features</a>
+          <a href="#screenshots">Screenshots</a>
+          <a href="#stack">Supported Stack</a>
+          <a href="#releases">Releases</a>
+          <a href="https://github.com/bunthondev/RunDock" target="_blank" rel="noreferrer" class="btn btn-sm">
+            GitHub
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <!-- Hero -->
+      <section class="hero">
+        <div class="container hero-inner">
+          <div class="hero-badge" id="release-pill">
+            <span class="live-dot"></span>
+            <span id="release-pill-text">Loading latest release...</span>
+          </div>
+
+          <h1>One fast Rust dock for every runtime &amp; local service.</h1>
+          <p class="hero-sub">
+            Manage multiple versions of <strong>Node.js, Python, PHP, Go, Bun, Deno, Java</strong>,
+            package managers, and local <strong>PostgreSQL, Caddy, Mailpit &amp; Nginx</strong> services —
+            with native macOS menu bar controls, instant PATH shims, and zero-config discovery of
+            Homebrew, NVM, Proto, Corepack, and Postgres.app.
+          </p>
+
+          <div class="hero-actions">
+            <a
+              id="btn-download-dmg"
+              href="https://github.com/bunthondev/RunDock/releases/latest"
+              class="btn btn-primary btn-lg"
+            >
+              Download for macOS (Apple Silicon)
+            </a>
+            <a
+              id="btn-download-cli"
+              href="https://github.com/bunthondev/RunDock/releases/latest"
+              class="btn btn-lg"
+            >
+              Download CLI Binary
+            </a>
+          </div>
+          <p class="hero-meta" id="release-meta">
+            macOS (arm64) · Built with Rust + Tauri v2 · Open Source (MIT)
+          </p>
+
+          <!-- Interactive Screenshot Frame -->
+          <div class="showcase-shell" id="screenshots">
+            <div class="window-bar">
+              <div class="window-dots">
+                <span class="dot red"></span>
+                <span class="dot yellow"></span>
+                <span class="dot green"></span>
+              </div>
+              <div class="shot-tabs" role="tablist">
+                <button class="shot-tab active" data-shot="overview">Overview</button>
+                <button class="shot-tab" data-shot="postgres">PostgreSQL Services</button>
+                <button class="shot-tab" data-shot="tips">Tips &amp; Tricks</button>
+                <button class="shot-tab" data-shot="ports">Ports &amp; Processes</button>
+              </div>
+            </div>
+            <div class="shot-viewport">
+              <img
+                id="showcase-img"
+                src="./screenshots/overview.png"
+                alt="RunDock Overview Screenshot"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Features -->
+      <section class="section" id="features">
+        <div class="container">
+          <div class="section-head">
+            <h2>Built for real daily developer workflows</h2>
+            <p>Native speed, zero background bloat, and complete compatibility with the tools already on your Mac.</p>
+          </div>
+          <div class="feature-grid">
+            <article class="card">
+              <div class="card-kicker">Auto-Discovery</div>
+              <h3>Works with what you already installed</h3>
+              <p>
+                Automatically detects and switches existing <strong>Homebrew</strong>, <strong>NVM</strong>,
+                <strong>Proto</strong>, <strong>Corepack</strong>, and <strong>Postgres.app</strong> versions alongside
+                RunDock's own standalone downloads in <code>~/.rundock</code>.
+              </p>
+            </article>
+            <article class="card">
+              <div class="card-kicker">Fast Rust Shims</div>
+              <h3>Per-project switching in &lt; 2ms</h3>
+              <p>
+                Walks up from your terminal directory reading <code>.rundock.toml</code>,
+                <code>.tool-versions</code>, <code>.nvmrc</code>, <code>.php-version</code>,
+                <code>.python-version</code>, <code>go.mod</code>, and <code>package.json</code>.
+              </p>
+            </article>
+            <article class="card">
+              <div class="card-kicker">Menu Bar Controls</div>
+              <h3>Switch versions without leaving your IDE</h3>
+              <p>
+                Native macOS template menu bar icon shows your active versions and lets you start or stop
+                PostgreSQL, Caddy, Mailpit, and Nginx in one click.
+              </p>
+            </article>
+            <article class="card">
+              <div class="card-kicker">Service Lifecycle</div>
+              <h3>Clear Started vs. Stopped status</h3>
+              <p>
+                Dedicated sections separate running instances (with live PID, custom ports, copyable URLs,
+                and logs) from stopped versions and downloadable releases.
+              </p>
+            </article>
+            <article class="card">
+              <div class="card-kicker">Port Monitor</div>
+              <h3>Spot port conflicts instantly</h3>
+              <p>
+                Inspect every listening TCP port on your Mac (<code>3000</code>, <code>5432</code>,
+                <code>8000</code>, <code>8025</code>) and stop or force-kill stuck servers cleanly.
+              </p>
+            </article>
+            <article class="card">
+              <div class="card-kicker">Tips &amp; Sync</div>
+              <h3>Cheatsheets &amp; portable backups</h3>
+              <p>
+                Built-in Tips &amp; Tricks per tool (Python <code>venv</code>, <code>psql</code> commands,
+                Mailpit SMTP) plus one-click JSON export/import across machines.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Supported Stack -->
+      <section class="section section-alt" id="stack">
+        <div class="container">
+          <div class="section-head">
+            <h2>15 Runtimes, Package Managers &amp; Local Services</h2>
+            <p>Managed from one unified UI, menu bar, and <code>rundock</code> CLI.</p>
+          </div>
+          <div class="stack-grid">
+            <div class="card">
+              <h3>Runtimes</h3>
+              <div class="tag-list">
+                <span class="tag"><span class="t-dot" style="background:#34d399"></span>Node.js</span>
+                <span class="tag"><span class="t-dot" style="background:#38bdf8"></span>Python</span>
+                <span class="tag"><span class="t-dot" style="background:#a78bfa"></span>PHP</span>
+                <span class="tag"><span class="t-dot" style="background:#22d3ee"></span>Go</span>
+                <span class="tag"><span class="t-dot" style="background:#f472b6"></span>Bun</span>
+                <span class="tag"><span class="t-dot" style="background:#e2e8f0"></span>Deno</span>
+                <span class="tag"><span class="t-dot" style="background:#fb923c"></span>Java (JDK)</span>
+              </div>
+            </div>
+            <div class="card">
+              <h3>Package Managers</h3>
+              <div class="tag-list">
+                <span class="tag"><span class="t-dot" style="background:#f59e0b"></span>pnpm</span>
+                <span class="tag"><span class="t-dot" style="background:#60a5fa"></span>Yarn</span>
+                <span class="tag"><span class="t-dot" style="background:#c084fc"></span>Composer</span>
+                <span class="tag"><span class="t-dot" style="background:#e879f9"></span>uv</span>
+              </div>
+            </div>
+            <div class="card">
+              <h3>Local Services</h3>
+              <div class="tag-list">
+                <span class="tag"><span class="t-dot" style="background:#60a5fa"></span>PostgreSQL</span>
+                <span class="tag"><span class="t-dot" style="background:#2dd4bf"></span>Caddy</span>
+                <span class="tag"><span class="t-dot" style="background:#fb7185"></span>Mailpit</span>
+                <span class="tag"><span class="t-dot" style="background:#4ade80"></span>Nginx</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Releases & Quickstart -->
+      <section class="section" id="releases">
+        <div class="container">
+          <div class="section-head">
+            <h2>Releases &amp; Quick Start</h2>
+            <p>Download the latest signed-free open-source release directly from GitHub or build from source.</p>
+          </div>
+
+          <div class="two-col">
+            <div class="card">
+              <div class="release-header">
+                <div>
+                  <div class="card-kicker">Latest GitHub Release</div>
+                  <h3 id="release-title">v0.1.0</h3>
+                </div>
+                <span class="pill-green" id="release-date">Latest</span>
+              </div>
+              <div id="release-assets" class="asset-list">
+                <a
+                  href="https://github.com/bunthondev/RunDock/releases/latest"
+                  class="asset-row"
+                >
+                  <span>View release assets on GitHub →</span>
+                </a>
+              </div>
+              <div class="release-notes" id="release-notes"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-kicker">CLI Quick Start</div>
+              <h3>Set up shims in seconds</h3>
+              <div class="code-wrap">
+                <pre class="code-block" id="cli-snippet"># Install &amp; configure ~/.zshrc shims
+rundock setup --shell
+source ~/.zshrc
+
+# Install &amp; switch runtimes
+rundock install node 22
+rundock use php 8.4 --local
+
+# Control services &amp; inspect ports
+rundock pg start 15
+rundock service start mailpit latest
+rundock ports
+rundock tips python</pre>
+                <button class="btn btn-sm copy-btn" id="btn-copy-cli">Copy</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="container footer-inner">
+        <span>RunDock — MIT License</span>
+        <div class="footer-links">
+          <a href="https://github.com/bunthondev/RunDock">Repository</a>
+          <a href="https://github.com/bunthondev/RunDock/releases">All Releases</a>
+          <a href="https://github.com/bunthondev/RunDock/issues">Issues</a>
+        </div>
+      </div>
+    </footer>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

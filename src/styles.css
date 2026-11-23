@@ -789,7 +789,7 @@ select {
 }
 
 .tip-cmd-wrap .code-block {
-  padding-right: 42px;
+  padding-right: 48px;
   line-height: 1.55;
 }
 
@@ -798,6 +798,8 @@ select {
   top: 7px;
   right: 7px;
   padding: 4px 7px;
+  background: #141925;
+  box-shadow: -8px 0 12px #080a0f;
 }
 
 .tip-note {
