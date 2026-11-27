@@ -78,6 +78,17 @@ pub fn resolve_binary_fast(paths: &AppPaths, bin_name: &str, cwd: &Path) -> Resu
             return Ok((candidate, bin_dir));
         }
     }
+    // Homebrew Python: `libexec/bin` holds unversioned names (`python`, `pip`),
+    // while `bin` holds `python3`, `pip3`, etc.
+    if tool == ToolId::Python && bin_dir.ends_with("libexec/bin") {
+        if let Some(ver_dir) = bin_dir.parent().and_then(|p| p.parent()) {
+            let sibling_bin = ver_dir.join("bin");
+            let candidate = sibling_bin.join(bin_name);
+            if candidate.exists() {
+                return Ok((candidate, sibling_bin));
+            }
+        }
+    }
     // Proto Bun places `bun` directly in version dir; handle `bunx` -> `bun x` fallback if needed
     if tool == ToolId::Bun && bin_name == "bunx" {
         let bun_exe = bin_dir.join("bun");

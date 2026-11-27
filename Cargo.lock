@@ -3107,7 +3107,7 @@ dependencies = [
 
 [[package]]
 name = "rundock-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -3117,7 +3117,7 @@ dependencies = [
 
 [[package]]
 name = "rundock-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "async-trait",
  "chrono",
@@ -3138,7 +3138,7 @@ dependencies = [
 
 [[package]]
 name = "rundock-desktop"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rundock-core",
  "serde",
