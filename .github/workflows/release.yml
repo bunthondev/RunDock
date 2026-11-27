@@ -56,9 +56,18 @@ jobs:
             -C "target/${{ matrix.target }}/release" rundock
 
       - name: Build Tauri macOS desktop bundle (${{ matrix.target }})
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          pnpm tauri build --target ${{ matrix.target }} --bundles dmg
-          cp target/${{ matrix.target }}/release/bundle/dmg/*.dmg release-artifacts/
+          pnpm tauri build --target ${{ matrix.target }} --bundles app,dmg
+          TAG="${GITHUB_REF_NAME:-v0.1.0}"
+          VER="${TAG#v}"
+          BUNDLE="target/${{ matrix.target }}/release/bundle"
+          cp "$BUNDLE"/dmg/*.dmg release-artifacts/
+          # Signed in-app updater payload (one per arch, so give each a unique name)
+          cp "$BUNDLE/macos/RunDock.app.tar.gz" "release-artifacts/RunDock_${VER}_${{ matrix.arch }}.app.tar.gz"
+          cp "$BUNDLE/macos/RunDock.app.tar.gz.sig" "release-artifacts/RunDock_${VER}_${{ matrix.arch }}.app.tar.gz.sig"
 
       - name: Upload release artifacts to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -70,3 +79,33 @@ jobs:
             gh release create "$TAG" --title "RunDock $TAG" --generate-notes
           fi
           gh release upload "$TAG" release-artifacts/* --clobber
+
+  publish-update-manifest:
+    needs: build-macos
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write and upload latest.json for the in-app updater
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VER="${TAG#v}"
+          BASE="https://github.com/${REPO}/releases/download/${TAG}"
+          gh release download "$TAG" -R "$REPO" -p "*.app.tar.gz.sig" -D sigs
+          NOTES=$(gh release view "$TAG" -R "$REPO" --json body -q .body)
+          jq -n \
+            --arg version "$VER" \
+            --arg notes "$NOTES" \
+            --arg pub_date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --arg sig_arm "$(cat "sigs/RunDock_${VER}_aarch64.app.tar.gz.sig")" \
+            --arg sig_x64 "$(cat "sigs/RunDock_${VER}_x86_64.app.tar.gz.sig")" \
+            --arg url_arm "${BASE}/RunDock_${VER}_aarch64.app.tar.gz" \
+            --arg url_x64 "${BASE}/RunDock_${VER}_x86_64.app.tar.gz" \
+            '{version: $version, notes: $notes, pub_date: $pub_date, platforms: {
+               "darwin-aarch64": {signature: $sig_arm, url: $url_arm},
+               "darwin-x86_64": {signature: $sig_x64, url: $url_x64}
+             }}' > latest.json
+          cat latest.json
+          gh release upload "$TAG" -R "$REPO" latest.json --clobber

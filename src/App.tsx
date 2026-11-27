@@ -91,6 +91,9 @@ export default function App() {
       api.onNavigateTool((tool) => {
         setRoute({ kind: "tool", tool });
       }),
+      api.onUpdateProgress((stage) => {
+        notify(stage, "success");
+      }),
       api.onNavigateRoute((routeName) => {
         if (routeName === "ports") setRoute({ kind: "ports" });
         else if (routeName === "projects") setRoute({ kind: "projects" });

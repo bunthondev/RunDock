@@ -79,6 +79,12 @@ export const api = {
 
   getKeepInTray: () => invoke<boolean>("get_keep_in_tray"),
 
+  appVersion: () =>
+    isDemoMode() ? Promise.resolve("0.1.2") : invoke<string>("app_version"),
+
+  checkForUpdates: () =>
+    isDemoMode() ? Promise.resolve() : invoke<void>("check_for_updates"),
+
   setKeepInTray: (enabled: boolean) =>
     invoke<boolean>("set_keep_in_tray", { enabled }),
 
@@ -159,4 +165,7 @@ export const api = {
 
   onNavigateRoute: (cb: (routeName: string) => void): Promise<UnlistenFn> =>
     listen<string>("navigate-route", (event) => cb(event.payload)),
+
+  onUpdateProgress: (cb: (stage: string) => void): Promise<UnlistenFn> =>
+    listen<{ stage: string }>("update-progress", (event) => cb(event.payload.stage)),
 };

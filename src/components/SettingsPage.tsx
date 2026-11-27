@@ -21,9 +21,14 @@ interface SettingsPageProps {
 export function SettingsPage({ doctor, onChanged, onNotify }: SettingsPageProps) {
   const [busy, setBusy] = useState(false);
   const [keepInTray, setKeepInTray] = useState(true);
+  const [appVersion, setAppVersion] = useState("");
   const [snapshotJson, setSnapshotJson] = useState("");
 
   useEffect(() => {
+    void api
+      .appVersion()
+      .then(setAppVersion)
+      .catch(() => {});
     void api
       .getKeepInTray()
       .then(setKeepInTray)
@@ -46,6 +51,14 @@ export function SettingsPage({ doctor, onChanged, onNotify }: SettingsPageProps)
       onNotify(`Failed to update preference: ${String(err)}`, "error");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleCheckUpdates = async () => {
+    try {
+      await api.checkForUpdates();
+    } catch (err) {
+      onNotify(`Failed to check for updates: ${String(err)}`, "error");
     }
   };
 
@@ -227,6 +240,27 @@ export function SettingsPage({ doctor, onChanged, onNotify }: SettingsPageProps)
             onClick={handleToggleTray}
           >
             {keepInTray ? "Enabled" : "Disabled"}
+          </button>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="section-header">
+          <h2 className="section-title">Updates</h2>
+        </div>
+        <div className="version-row">
+          <div>
+            <div style={{ fontWeight: 550 }}>
+              Installed version: {appVersion ? `RunDock ${appVersion}` : "—"}
+            </div>
+            <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 2 }}>
+              RunDock checks GitHub for a new release once a day at launch. Signed updates
+              install in place and RunDock reopens by itself.
+            </div>
+          </div>
+          <button className="btn btn-sm" onClick={handleCheckUpdates}>
+            <RefreshCw size={14} />
+            Check for Updates
           </button>
         </div>
       </div>

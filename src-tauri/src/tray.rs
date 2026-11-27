@@ -30,6 +30,7 @@ pub enum TrayAction {
     ServiceStop { tool: ToolId, version: String },
     Refresh,
     RebuildShims,
+    CheckUpdates,
     Quit,
 }
 
@@ -54,6 +55,7 @@ impl TrayAction {
             }
             TrayAction::Refresh => "tray:refresh".into(),
             TrayAction::RebuildShims => "tray:reshim".into(),
+            TrayAction::CheckUpdates => "tray:check_updates".into(),
             TrayAction::Quit => "tray:quit".into(),
         }
     }
@@ -66,6 +68,7 @@ impl TrayAction {
             "tray:pg_stop_all" => Some(TrayAction::PostgresStopAll),
             "tray:refresh" => Some(TrayAction::Refresh),
             "tray:reshim" => Some(TrayAction::RebuildShims),
+            "tray:check_updates" => Some(TrayAction::CheckUpdates),
             "tray:quit" => Some(TrayAction::Quit),
             _ => {
                 if let Some(rest) = id.strip_prefix("tray:open_tool:") {
@@ -330,6 +333,9 @@ fn build_tray_menu(
     let reshim_item =
         MenuItemBuilder::with_id(TrayAction::RebuildShims.to_menu_id(), "Rebuild Shims")
             .build(app)?;
+    let updates_item =
+        MenuItemBuilder::with_id(TrayAction::CheckUpdates.to_menu_id(), "Check for Updates…")
+            .build(app)?;
     let quit_item =
         MenuItemBuilder::with_id(TrayAction::Quit.to_menu_id(), "Quit RunDock").build(app)?;
 
@@ -337,6 +343,7 @@ fn build_tray_menu(
         .separator()
         .item(&refresh_item)
         .item(&reshim_item)
+        .item(&updates_item)
         .separator()
         .item(&quit_item)
         .build()?;
@@ -365,6 +372,9 @@ fn handle_tray_action(app: &AppHandle<Wry>, action: TrayAction) {
         TrayAction::OpenTool(tool) => {
             show_main_window(app);
             let _ = app.emit("navigate-tool", tool);
+        }
+        TrayAction::CheckUpdates => {
+            crate::updater::check_interactively(app.clone());
         }
         TrayAction::Quit => {
             app.exit(0);
@@ -487,6 +497,7 @@ fn execute_background_action(manager: &ToolManager, action: TrayAction) -> TrayN
         | TrayAction::OpenApp
         | TrayAction::OpenPorts
         | TrayAction::OpenTool(_)
+        | TrayAction::CheckUpdates
         | TrayAction::Quit => TrayNotification {
             message: None,
             level: "success".into(),
@@ -520,6 +531,7 @@ mod tests {
             },
             TrayAction::Refresh,
             TrayAction::RebuildShims,
+            TrayAction::CheckUpdates,
             TrayAction::Quit,
         ];
 

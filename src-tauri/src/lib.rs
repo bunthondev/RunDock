@@ -1,4 +1,5 @@
 mod tray;
+mod updater;
 
 use rundock_core::{
     ActiveToolStatus, DoctorReport, InstallProgress, InstalledVersion, ListeningPort,
@@ -339,6 +340,16 @@ fn import_setup_json(
     Ok(res)
 }
 
+#[tauri::command]
+fn app_version(app: AppHandle) -> String {
+    app.package_info().version.to_string()
+}
+
+#[tauri::command]
+fn check_for_updates(app: AppHandle) {
+    updater::check_interactively(app);
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let manager = Arc::new(
@@ -348,9 +359,11 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(AppState { manager })
         .setup(move |app| {
             tray::init_tray(app.handle(), tray_manager.clone())?;
+            updater::check_quietly_if_due(app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| match event {
@@ -397,6 +410,8 @@ pub fn run() {
             kill_port_process,
             export_setup_json,
             import_setup_json,
+            app_version,
+            check_for_updates,
         ])
         .run(tauri::generate_context!())
         .expect("error while running RunDock");
